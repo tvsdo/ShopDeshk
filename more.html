@@ -6,6 +6,7 @@
 <title>ShopDeshk — Business Modules & Settings</title>
 <link rel="stylesheet" href="styles.css" />
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 </head>
 <body>
 <div id="toastWrap" class="toast-wrap"></div>
@@ -68,6 +69,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 function renderMoreGrid() {
   const tiles = [
+    { id: 'loosebarcodes', ico: '🏷️', lbl: 'Loose Barcodes' },
     { id: 'analytics', ico: '📈', lbl: 'Shop Analytics' },
     { id: 'sales', ico: '🧾', lbl: 'Sales Bills' },
     { id: 'purchases', ico: '📥', lbl: 'Purchases' },
@@ -106,6 +108,7 @@ function renderMoreGrid() {
 
 function openSubModule(mod) {
   const map = {
+    loosebarcodes: renderLooseBarcodesA4Module,
     analytics: renderAnalyticsOverview,
     sales: renderSalesHistory,
     purchases: renderPurchasesModule,
@@ -226,6 +229,471 @@ async function renderAnalyticsOverview() {
       </div>
     </div>
   `;
+}
+
+
+// ============================================================================
+// LOOSE ITEM BARCODE A4 SHEET GENERATOR & DOWNLOADER
+// ============================================================================
+let a4BarcodeSelection = {}; // { ProductID: copiesCount }
+
+async function renderLooseBarcodesA4Module() {
+  // Ensure latest products are loaded
+  if (!state.cache.products.length) {
+    const pRes = await apiCall('getProducts', {}, true);
+    if (pRes && pRes.success) saveCache('products', pRes.data);
+  }
+
+  // Ensure every loose product has a valid auto-generated barcode
+  let updatedAny = false;
+  state.cache.products.forEach(p => {
+    if (!p.Barcode) {
+      p.Barcode = generateAutoLooseBarcode();
+      updatedAny = true;
+      if (!String(p.ProductID).startsWith('LOCAL-')) {
+        enqueueBackgroundSync('updateProduct', p);
+      }
+    }
+  });
+  if (updatedAny) saveCache('products', state.cache.products);
+
+  const looseItems = state.cache.products.filter(p =>
+    String(p.SKU || '').startsWith('LOOSE') ||
+    String(p.Barcode || '').startsWith('21') ||
+    p.Category === 'Loose Grocery' ||
+    String(p.Unit || '').toLowerCase() === 'kg'
+  );
+
+  // Initialize default selection (1 copy per loose item if empty)
+  if (Object.keys(a4BarcodeSelection).length === 0 && looseItems.length > 0) {
+    looseItems.forEach(item => { a4BarcodeSelection[item.ProductID] = 2; });
+  }
+
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('A4 Loose Barcodes', `<button class="btn btn-sm btn-primary" onclick="openQuickNewLooseBarcodeModal()">+ New Loose Item</button>`)}
+
+    <!-- Step 1: Select Loose Items & Copies -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+        <strong style="font-size:14px;">1. Select Loose Items & Quantity</strong>
+        <div style="display:flex;gap:5px;">
+          <button class="btn btn-sm btn-outline" onclick="setAllLooseCopies(1)">1 Each</button>
+          <button class="btn btn-sm btn-outline" onclick="fillOneFullA4Page()">Fill 1 A4 Page</button>
+          <button class="btn btn-sm btn-outline" onclick="setAllLooseCopies(0)">Clear</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <select id="a4ItemScopeFilter" class="form-control" onchange="renderA4ItemSelectorList()">
+          <option value="LOOSE">Loose Items Only (${looseItems.length})</option>
+          <option value="ALL">All Shop Products (${state.cache.products.length})</option>
+        </select>
+      </div>
+
+      <div id="a4ItemSelectorBox" style="max-height:210px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;padding:6px;"></div>
+    </div>
+
+    <!-- Step 2: Adjust How Many Barcodes Per A4 Page -->
+    <div class="card">
+      <strong style="font-size:14px;display:block;margin-bottom:8px;">2. A4 Page Grid Layout (Barcodes Per Page)</strong>
+      <div class="grid-2">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label class="form-label">Barcodes per A4 Page</label>
+          <select id="a4PerPagePreset" class="form-control" onchange="applyA4PresetGrid()">
+            <option value="3x4">12 per page (3 × 4 Large)</option>
+            <option value="3x6">18 per page (3 × 6 Medium-Large)</option>
+            <option value="3x7" selected>21 per page (3 × 7 Standard)</option>
+            <option value="3x8">24 per page (3 × 8 Grocery)</option>
+            <option value="3x10">30 per page (3 × 10 Compact)</option>
+            <option value="4x10">40 per page (4 × 10 Mini)</option>
+            <option value="4x12">48 per page (4 × 12 Micro)</option>
+            <option value="CUSTOM">Custom Columns × Rows...</option>
+          </select>
+        </div>
+        <div id="a4CustomGridInputs" class="grid-2 hidden" style="margin-bottom:8px;">
+          <div class="form-group" style="margin:0;"><label class="form-label">Columns</label><input id="a4CustomCols" type="number" min="1" max="6" value="3" class="form-control" oninput="renderA4SheetPreview()" /></div>
+          <div class="form-group" style="margin:0;"><label class="form-label">Rows</label><input id="a4CustomRows" type="number" min="1" max="15" value="7" class="form-control" oninput="renderA4SheetPreview()" /></div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--text-secondary);margin-top:4px;">
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="a4OptShowName" checked onchange="renderA4SheetPreview()" /> Name under barcode
+        </label>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="a4OptShowPrice" checked onchange="renderA4SheetPreview()" /> Price (₹/kg or ₹/pc)
+        </label>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="a4OptShowShop" onchange="renderA4SheetPreview()" /> Shop Name
+        </label>
+      </div>
+    </div>
+
+    <!-- Step 3: Download A4 PDF / Print or High-Res A4 PNG Image -->
+    <div class="card" style="background:var(--primary-soft);border-color:#c7d2fe;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:14px;color:var(--primary);" id="a4SummaryText">0 Barcodes • 0 A4 Pages</strong>
+      </div>
+      <div class="grid-2">
+        <button class="btn btn-primary" onclick="printOrDownloadA4Pdf()">🖨️ Download A4 PDF / Print</button>
+        <button class="btn btn-amber" onclick="downloadA4SheetAsPng()">🖼️ Download A4 PNG Image</button>
+      </div>
+    </div>
+
+    <!-- Live Visual A4 Preview -->
+    <div style="font-size:12px;font-weight:700;color:var(--muted);margin-top:6px;">Live A4 Sheet Preview (Scroll horizontally on mobile):</div>
+    <div class="a4-preview-wrapper" id="a4PreviewContainer"></div>
+  `;
+
+  renderA4ItemSelectorList();
+  renderA4SheetPreview();
+}
+
+function getA4GridDimensions() {
+  const preset = document.getElementById('a4PerPagePreset')?.value || '3x7';
+  if (preset === 'CUSTOM') {
+    const cols = Math.max(1, Math.min(6, Number(document.getElementById('a4CustomCols')?.value) || 3));
+    const rows = Math.max(1, Math.min(15, Number(document.getElementById('a4CustomRows')?.value) || 7));
+    return { cols, rows, perPage: cols * rows };
+  }
+  const [c, r] = preset.split('x').map(Number);
+  return { cols: c || 3, rows: r || 7, perPage: (c || 3) * (r || 7) };
+}
+
+function applyA4PresetGrid() {
+  const preset = document.getElementById('a4PerPagePreset')?.value;
+  const customBox = document.getElementById('a4CustomGridInputs');
+  if (customBox) customBox.classList.toggle('hidden', preset !== 'CUSTOM');
+  renderA4SheetPreview();
+}
+
+function getFilteredProductsForA4() {
+  const scope = document.getElementById('a4ItemScopeFilter')?.value || 'LOOSE';
+  if (scope === 'ALL') return state.cache.products;
+  return state.cache.products.filter(p =>
+    String(p.SKU || '').startsWith('LOOSE') ||
+    String(p.Barcode || '').startsWith('21') ||
+    p.Category === 'Loose Grocery' ||
+    String(p.Unit || '').toLowerCase() === 'kg'
+  );
+}
+
+function renderA4ItemSelectorList() {
+  const box = document.getElementById('a4ItemSelectorBox');
+  if (!box) return;
+  const list = getFilteredProductsForA4();
+
+  if (!list.length) {
+    box.innerHTML = `<div class="empty-state" style="padding:16px;">No loose items yet. Tap <strong>"+ New Loose Item"</strong> above to create one!</div>`;
+    return;
+  }
+
+  box.innerHTML = list.map(p => {
+    const copies = Number(a4BarcodeSelection[p.ProductID] || 0);
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-bottom:1px solid #f1f5f9;gap:8px;">
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+          <div style="font-size:11px;color:var(--muted);">Code: <strong>${escapeHtml(p.Barcode)}</strong> • ${fmtMoney(p.SellingPrice)}/${escapeHtml(p.Unit || 'pc')}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;" onclick="changeA4ItemCopies('${p.ProductID}', -1)">-</button>
+          <strong style="min-width:24px;text-align:center;font-size:13px;">${copies}</strong>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;" onclick="changeA4ItemCopies('${p.ProductID}', 1)">+</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function changeA4ItemCopies(productId, delta) {
+  const cur = Number(a4BarcodeSelection[productId] || 0);
+  const next = Math.max(0, cur + delta);
+  if (next === 0) delete a4BarcodeSelection[productId];
+  else a4BarcodeSelection[productId] = next;
+  renderA4ItemSelectorList();
+  renderA4SheetPreview();
+}
+
+function setAllLooseCopies(count) {
+  const list = getFilteredProductsForA4();
+  a4BarcodeSelection = {};
+  if (count > 0) {
+    list.forEach(p => { a4BarcodeSelection[p.ProductID] = count; });
+  }
+  renderA4ItemSelectorList();
+  renderA4SheetPreview();
+}
+
+function fillOneFullA4Page() {
+  const list = getFilteredProductsForA4();
+  if (!list.length) { showToast('Add at least one loose item first', 'info'); return; }
+  const { perPage } = getA4GridDimensions();
+  const baseEach = Math.max(1, Math.floor(perPage / list.length));
+  let remainder = Math.max(0, perPage - (baseEach * list.length));
+  a4BarcodeSelection = {};
+  list.forEach(p => {
+    a4BarcodeSelection[p.ProductID] = baseEach + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder--;
+  });
+  renderA4ItemSelectorList();
+  renderA4SheetPreview();
+  showToast(`Filled 1 A4 page (${perPage} labels)!`, 'success');
+}
+
+function buildExpandedBarcodeLabels() {
+  const labels = [];
+  Object.keys(a4BarcodeSelection).forEach(pid => {
+    const count = Number(a4BarcodeSelection[pid] || 0);
+    const prod = state.cache.products.find(p => p.ProductID === pid);
+    if (prod && count > 0) {
+      for (let i = 0; i < count; i++) {
+        labels.push(prod);
+      }
+    }
+  });
+  return labels;
+}
+
+function renderA4SheetPreview() {
+  const container = document.getElementById('a4PreviewContainer');
+  const summaryEl = document.getElementById('a4SummaryText');
+  if (!container) return;
+
+  const labels = buildExpandedBarcodeLabels();
+  const { cols, rows, perPage } = getA4GridDimensions();
+  const showName = document.getElementById('a4OptShowName')?.checked !== false;
+  const showPrice = document.getElementById('a4OptShowPrice')?.checked !== false;
+  const showShop = document.getElementById('a4OptShowShop')?.checked === true;
+  const shopName = state.business?.BusinessName || 'SHOPDESHK';
+
+  const totalPages = labels.length ? Math.ceil(labels.length / perPage) : 0;
+  if (summaryEl) {
+    summaryEl.textContent = `${labels.length} Barcodes (${perPage}/page) • ${totalPages} A4 Page${totalPages === 1 ? '' : 's'}`;
+  }
+
+  if (!labels.length) {
+    container.innerHTML = `<div style="text-align:center;padding:30px;color:#475569;font-size:13px;">Increase item quantity (+) above to preview your A4 barcode page.</div>`;
+    return;
+  }
+
+  let pagesHtml = '';
+  for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+    const slice = labels.slice(pIdx * perPage, (pIdx + 1) * perPage);
+    let cellsHtml = '';
+    for (let c = 0; c < perPage; c++) {
+      const item = slice[c];
+      if (!item) {
+        cellsHtml += `<div class="a4-barcode-cell" style="border-color:transparent;"></div>`;
+        continue;
+      }
+      const svgId = `a4Svg_${pIdx}_${c}`;
+      const unitTxt = item.Unit === 'kg' ? 'kg' : 'pc';
+      cellsHtml += `
+        <div class="a4-barcode-cell">
+          ${showShop ? `<div class="a4-bc-shop">${escapeHtml(shopName)}</div>` : ''}
+          <svg id="${svgId}" class="a4-bc-svg"></svg>
+          ${showName ? `<div class="a4-bc-name">${escapeHtml(item.Name)}</div>` : ''}
+          ${showPrice ? `<div class="a4-bc-price">${fmtMoney(item.SellingPrice)} / ${unitTxt}</div>` : ''}
+        </div>
+      `;
+    }
+
+    pagesHtml += `
+      <div class="a4-sheet-page" style="grid-template-columns:repeat(${cols}, 1fr);grid-template-rows:repeat(${rows}, 1fr);gap:2.5mm;">
+        ${cellsHtml}
+      </div>
+    `;
+  }
+
+  container.innerHTML = pagesHtml;
+
+  // Render crisp 1D Code-128 barcodes inside every cell
+  const barHeight = rows >= 10 ? 32 : (rows >= 8 ? 38 : 46);
+  const barWidth = cols >= 4 ? 1.4 : 1.8;
+
+  for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+    const slice = labels.slice(pIdx * perPage, (pIdx + 1) * perPage);
+    for (let c = 0; c < slice.length; c++) {
+      const item = slice[c];
+      const svgId = `a4Svg_${pIdx}_${c}`;
+      if (typeof JsBarcode !== 'undefined') {
+        try {
+          JsBarcode('#' + svgId, String(item.Barcode), {
+            format: 'CODE128',
+            lineColor: '#000000',
+            width: barWidth,
+            height: barHeight,
+            displayValue: true,
+            fontSize: 11,
+            margin: 1
+          });
+        } catch (e) {}
+      }
+    }
+  }
+}
+
+function printOrDownloadA4Pdf() {
+  const labels = buildExpandedBarcodeLabels();
+  if (!labels.length) {
+    showToast('Select at least 1 barcode to print/download!', 'error');
+    return;
+  }
+  const pa = document.getElementById('printArea');
+  pa.innerHTML = document.getElementById('a4PreviewContainer').innerHTML;
+  pa.classList.remove('hidden');
+  setTimeout(() => {
+    window.print();
+    pa.classList.add('hidden');
+  }, 150);
+}
+
+// High-Resolution 300-DPI A4 PNG Sheet Generator (Downloads directly as image on Mobile/PC!)
+async function downloadA4SheetAsPng() {
+  const labels = buildExpandedBarcodeLabels();
+  if (!labels.length) {
+    showToast('Select at least 1 barcode first!', 'error');
+    return;
+  }
+  showToast('Generating high-res A4 barcode image...', 'info');
+
+  const { cols, rows, perPage } = getA4GridDimensions();
+  const showName = document.getElementById('a4OptShowName')?.checked !== false;
+  const showPrice = document.getElementById('a4OptShowPrice')?.checked !== false;
+  const showShop = document.getElementById('a4OptShowShop')?.checked === true;
+  const shopName = state.business?.BusinessName || 'SHOPDESHK';
+
+  // Render Page 1 (or loop pages if multiple) at crisp 1654 x 2339 px (200 DPI A4)
+  const totalPages = Math.ceil(labels.length / perPage);
+  for (let pIdx = 0; pIdx < totalPages; pIdx++) {
+    const slice = labels.slice(pIdx * perPage, (pIdx + 1) * perPage);
+    const canvas = document.createElement('canvas');
+    const W = 1654, H = 2339;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const pad = 55;
+    const gap = 18;
+    const cellW = (W - pad * 2 - gap * (cols - 1)) / cols;
+    const cellH = (H - pad * 2 - gap * (rows - 1)) / rows;
+
+    for (let idx = 0; idx < slice.length; idx++) {
+      const item = slice[idx];
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      const x = pad + c * (cellW + gap);
+      const y = pad + r * (cellH + gap);
+
+      // Dashed cut border
+      ctx.save();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.strokeRect(x, y, cellW, cellH);
+      ctx.restore();
+
+      // Generate barcode onto temporary canvas via JsBarcode
+      const bcCanvas = document.createElement('canvas');
+      if (typeof JsBarcode !== 'undefined') {
+        JsBarcode(bcCanvas, String(item.Barcode), {
+          format: 'CODE128',
+          lineColor: '#000000',
+          width: cols >= 4 ? 2.2 : 2.8,
+          height: Math.min(95, Math.floor(cellH * 0.45)),
+          displayValue: true,
+          fontSize: 20,
+          margin: 2
+        });
+      }
+
+      let curY = y + 14;
+      if (showShop) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(shopName.toUpperCase(), x + cellW / 2, curY + 12);
+        curY += 22;
+      }
+
+      const drawW = Math.min(cellW - 24, bcCanvas.width);
+      const drawH = bcCanvas.height * (drawW / Math.max(1, bcCanvas.width));
+      ctx.drawImage(bcCanvas, x + (cellW - drawW) / 2, curY, drawW, drawH);
+      curY += drawH + 22;
+
+      // Product Name directly under barcode
+      if (showName) {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `bold ${cols >= 4 ? 21 : 25}px sans-serif`;
+        ctx.textAlign = 'center';
+        let labelName = String(item.Name);
+        while (ctx.measureText(labelName).width > cellW - 20 && labelName.length > 4) {
+          labelName = labelName.slice(0, -1);
+        }
+        ctx.fillText(labelName, x + cellW / 2, curY);
+        curY += 26;
+      }
+
+      if (showPrice) {
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'center';
+        const unitTxt = item.Unit === 'kg' ? 'kg' : 'pc';
+        ctx.fillText(`${fmtMoney(item.SellingPrice)} / ${unitTxt}`, x + cellW / 2, curY);
+      }
+    }
+
+    const link = document.createElement('a');
+    link.download = `ShopDeshk_Loose_Barcodes_A4_Page${pIdx + 1}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+  showToast(`Downloaded ${totalPages} A4 Barcode Page(s)!`, 'success');
+}
+
+function openQuickNewLooseBarcodeModal() {
+  openModal('⚖️ Create New Loose Item + Barcode', `
+    <form onsubmit="submitQuickNewLooseInMore(event)">
+      <div class="form-group"><label class="form-label">Loose Item Name *</label><input id="mLooseName" class="form-control" required placeholder="e.g. Loose Sugar / Dal / Oil" autofocus /></div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">Unit</label><select id="mLooseUnit" class="form-control"><option value="kg">KG (kg)</option><option value="pc">Piece (pc)</option></select></div>
+        <div class="form-group"><label class="form-label">Sell Price (₹) *</label><input id="mLooseSell" type="number" step="0.01" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Stock Qty</label><input id="mLooseStock" type="number" step="0.01" class="form-control" value="25" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Generate Barcode & Add to A4 Sheet</button>
+    </form>
+  `);
+}
+
+function submitQuickNewLooseInMore(e) {
+  e.preventDefault();
+  const name = document.getElementById('mLooseName').value.trim();
+  const unit = document.getElementById('mLooseUnit').value || 'kg';
+  const sell = Number(document.getElementById('mLooseSell').value) || 0;
+  const stock = Number(document.getElementById('mLooseStock').value) || 0;
+  const code = generateAutoLooseBarcode();
+
+  const created = saveProductLocalFirst({
+    Name: name,
+    Barcode: code,
+    SKU: code,
+    Category: 'Loose Grocery',
+    Unit: unit,
+    PurchasePrice: 0,
+    SellingPrice: sell,
+    MRP: sell,
+    OpeningStock: stock,
+    MinStock: 2,
+    GSTRate: 0
+  });
+  a4BarcodeSelection[created.ProductID] = 4;
+  closeModal();
+  renderLooseBarcodesA4Module();
+  showToast(`Created ${name} with Barcode ${code}!`, 'success');
 }
 
 // --- SALES HISTORY ---

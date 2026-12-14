@@ -75,7 +75,10 @@ function renderMyShopHome() {
     <div class="scan-hero-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div style="font-size:15px;font-weight:800;color:#78350f;">🏪 Shop items: ${state.cache.products.length}</div>
-        <button class="btn btn-sm btn-outline" style="padding:5px 10px;font-size:12px;" onclick="openHomeGroceryProductModal()">+ Manual Add</button>
+        <div style="display:flex;gap:5px;">
+          <a class="btn btn-sm btn-outline" style="padding:5px 9px;font-size:12px;" href="more.html?mod=loosebarcodes">🏷️ A4 Codes</a>
+          <button class="btn btn-sm btn-outline" style="padding:5px 9px;font-size:12px;" onclick="openHomeGroceryProductModal()">+ Manual</button>
+        </div>
       </div>
 
       <div class="scan-search-row">
