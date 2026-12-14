@@ -180,73 +180,115 @@ function renderFilteredProducts() {
 
 function openProductModal(prod = null, prefillBarcode = '', fetchedInfo = null) {
   const isEdit = !!prod;
+  const barcodeVal = isEdit ? (prod.Barcode || '') : (prefillBarcode || '');
   const fName = isEdit ? prod.Name : (fetchedInfo?.name || '');
-  const fCat = isEdit ? prod.Category : (fetchedInfo?.category || 'General');
-  const fBrand = isEdit ? prod.Brand : (fetchedInfo?.brand || '');
+  const fCat = isEdit ? (prod.Category || 'Grocery') : (fetchedInfo?.category || 'Grocery');
   const fImg = isEdit ? (prod.ImageURL || '') : (fetchedInfo?.image || '');
-  const fMrp = isEdit ? prod.MRP : (fetchedInfo?.mrp || 0);
+  const fBuy = isEdit ? (prod.PurchasePrice || '') : '';
+  const fSell = isEdit ? (prod.SellingPrice || '') : (fetchedInfo?.mrp || '');
+  const fStock = isEdit ? (prod.CurrentStock || 0) : '';
 
-  openModal(isEdit ? 'Edit Product' : 'Add New Product', `
-    ${prefillBarcode ? `
-      <div style="background:var(--primary-soft);padding:8px 10px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-        <span>${fetchedInfo?.found ? '✅ Auto-filled via ' + escapeHtml(fetchedInfo.source) : '🔍 Barcode: ' + escapeHtml(prefillBarcode)}</span>
-        <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(prefillBarcode)}')">🌐 Google Lookup</button>
+  const categories = ['Grocery', 'Snacks & Chips', 'Beverages', 'Spices & Masala', 'Dairy & Bakery', 'Personal Care', 'Household', 'Others'];
+
+  openModal(isEdit ? 'Edit Grocery Product' : 'Add New Product', `
+    ${barcodeVal ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:#64748b;">
+        <span>Barcode: <strong>${escapeHtml(barcodeVal)}</strong></span>
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(barcodeVal)}')">🌐 Google</button>
       </div>
     ` : ''}
-    <form onsubmit="submitProductForm(event, '${isEdit ? prod.ProductID : ''}', '${escapeHtml(fImg)}')">
-      <div class="form-group"><label class="form-label">Product Name *</label><input id="pName" class="form-control" required value="${escapeHtml(fName)}" placeholder="Auto-filled or enter name" /></div>
-      <div class="grid-2">
-        <div class="form-group"><label class="form-label">Category</label><input id="pCat" class="form-control" value="${escapeHtml(fCat)}" /></div>
-        <div class="form-group"><label class="form-label">Brand</label><input id="pBrand" class="form-control" value="${escapeHtml(fBrand)}" /></div>
+    <form onsubmit="submitClean4FieldProduct(event, '${isEdit ? prod.ProductID : ''}', '${escapeHtml(fImg)}')">
+      <input type="hidden" id="pBarcode" value="${escapeHtml(barcodeVal)}" />
+
+      <!-- Top Image + Product Name Box (Matches Image 1) -->
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+        <div style="width:74px;height:74px;border-radius:14px;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+          ${fImg ? `<img src="${escapeHtml(fImg)}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:30px;">🛍️</span>'}
+        </div>
+        <div style="flex:1;background:#f5f3e7;padding:8px 10px;border-radius:12px;">
+          <div style="font-size:11px;font-weight:700;color:#78716c;margin-bottom:4px;">Product name *</div>
+          <input id="pName" class="form-control" style="background:#fff;font-weight:700;" required value="${escapeHtml(fName)}" placeholder="e.g. Classic Salted Potato Chips" autofocus />
+        </div>
       </div>
-      <div class="grid-3">
-        <div class="form-group"><label class="form-label">SKU</label><input id="pSku" class="form-control" value="${isEdit ? escapeHtml(prod.SKU) : escapeHtml(prefillBarcode)}" /></div>
-        <div class="form-group"><label class="form-label">Barcode</label><input id="pBarcode" class="form-control" value="${isEdit ? escapeHtml(prod.Barcode) : escapeHtml(prefillBarcode)}" /></div>
-        <div class="form-group"><label class="form-label">Unit</label><input id="pUnit" class="form-control" value="${isEdit ? escapeHtml(prod.Unit) : 'PCS'}" /></div>
+
+      <!-- Field 1: Buying price of 1 Piece (₹) -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Buying price of 1 Piece (₹)</span>
+        <input id="pBuy" type="number" step="0.01" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" value="${fBuy}" placeholder="00" />
       </div>
-      <div class="grid-3">
-        <div class="form-group"><label class="form-label">Purchase Price</label><input id="pBuy" type="number" step="0.01" class="form-control" value="${isEdit ? prod.PurchasePrice : 0}" /></div>
-        <div class="form-group"><label class="form-label">Selling Price *</label><input id="pSell" type="number" step="0.01" class="form-control" required value="${isEdit ? prod.SellingPrice : (fMrp || 0)}" /></div>
-        <div class="form-group"><label class="form-label">MRP</label><input id="pMrp" type="number" step="0.01" class="form-control" value="${isEdit ? prod.MRP : (fMrp || 0)}" /></div>
+
+      <!-- Field 2: Your selling price of 1 Piece (₹) -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Your selling price of 1 Piece (₹) *</span>
+        <input id="pSell" type="number" step="0.01" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" required value="${fSell}" placeholder="00" />
       </div>
-      <div class="grid-3">
-        <div class="form-group"><label class="form-label">${isEdit ? 'Current Stock' : 'Opening Stock'}</label><input id="pStock" type="number" class="form-control" ${isEdit ? 'disabled' : ''} value="${isEdit ? prod.CurrentStock : 0}" /></div>
-        <div class="form-group"><label class="form-label">Min Stock Alert</label><input id="pMin" type="number" class="form-control" value="${isEdit ? prod.MinStock : 5}" /></div>
-        <div class="form-group"><label class="form-label">GST %</label><input id="pGst" type="number" class="form-control" value="${isEdit ? prod.GSTRate : 0}" /></div>
+
+      <!-- Field 3: Current pieces in shop -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Current pieces in shop</span>
+        <input id="pStock" type="number" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" ${isEdit ? 'disabled' : ''} value="${fStock}" placeholder="00" />
       </div>
-      <div class="form-group"><label class="form-label">Product Image (Drive Upload)</label><input id="pImgFile" type="file" accept="image/*" class="form-control" /></div>
-      <button type="submit" class="btn btn-primary btn-block">${isEdit ? 'Update Product' : 'Save Product'}</button>
+
+      <!-- Field 4: Category -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:16px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Category</span>
+        <select id="pCat" class="form-control" style="width:165px;font-weight:700;">
+          ${categories.map(c => `<option value="${c}" ${c === fCat ? 'selected' : ''}>${c}</option>`).join('')}
+          ${!categories.includes(fCat) ? `<option value="${escapeHtml(fCat)}" selected>${escapeHtml(fCat)}</option>` : ''}
+        </select>
+      </div>
+
+      <button type="submit" style="width:100%;padding:14px;border-radius:12px;border:none;background:#ea8c00;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">
+        ${isEdit ? 'Update Stock' : 'Add stock'}
+      </button>
     </form>
   `);
 }
 
-async function submitProductForm(e, productId, presetImg = '') {
+function submitClean4FieldProduct(e, productId, presetImg = '') {
   e.preventDefault();
-  let imageUrl = presetImg, imageFileId = '';
-  const fileInput = document.getElementById('pImgFile');
-  if (fileInput && fileInput.files && fileInput.files[0]) {
-    const up = await uploadFileToDrive(fileInput.files[0]);
-    if (up) { imageUrl = up.url; imageFileId = up.fileId; }
+  const name = document.getElementById('pName').value.trim();
+  const barcode = document.getElementById('pBarcode').value.trim();
+  const buy = Number(document.getElementById('pBuy').value) || 0;
+  const sell = Number(document.getElementById('pSell').value) || 0;
+  const stock = Number(document.getElementById('pStock').value) || 0;
+  const cat = document.getElementById('pCat').value || 'Grocery';
+
+  if (productId) {
+    const idx = state.cache.products.findIndex(p => p.ProductID === productId);
+    if (idx !== -1) {
+      state.cache.products[idx].Name = name;
+      state.cache.products[idx].PurchasePrice = buy;
+      state.cache.products[idx].SellingPrice = sell;
+      state.cache.products[idx].Category = cat;
+      saveCache('products', state.cache.products);
+    }
+    enqueueBackgroundSync('updateProduct', {
+      ProductID: productId, Name: name, Barcode: barcode, SKU: barcode,
+      Category: cat, Unit: 'pc', PurchasePrice: buy, SellingPrice: sell, MRP: sell, MinStock: 5, GSTRate: 0, ImageURL: presetImg
+    });
+    showToast('Product updated!', 'success');
+  } else {
+    saveProductLocalFirst({
+      Name: name,
+      Barcode: barcode,
+      SKU: barcode,
+      Category: cat,
+      Brand: '',
+      Unit: 'pc',
+      PurchasePrice: buy,
+      SellingPrice: sell,
+      MRP: sell,
+      OpeningStock: stock,
+      MinStock: 5,
+      GSTRate: 0,
+      ImageURL: presetImg || ''
+    });
+    showToast('Stock added!', 'success');
   }
-  const res = await apiCall(productId ? 'updateProduct' : 'saveProduct', {
-    ProductID: productId,
-    Name: document.getElementById('pName').value.trim(),
-    Category: document.getElementById('pCat').value.trim(),
-    Brand: document.getElementById('pBrand').value.trim(),
-    SKU: document.getElementById('pSku').value.trim(),
-    Barcode: document.getElementById('pBarcode').value.trim(),
-    Unit: document.getElementById('pUnit').value.trim(),
-    PurchasePrice: Number(document.getElementById('pBuy').value) || 0,
-    SellingPrice: Number(document.getElementById('pSell').value) || 0,
-    MRP: Number(document.getElementById('pMrp').value) || 0,
-    OpeningStock: Number(document.getElementById('pStock').value) || 0,
-    MinStock: Number(document.getElementById('pMin').value) || 5,
-    GSTRate: Number(document.getElementById('pGst').value) || 0,
-    ImageURL: imageUrl,
-    ImageFileID: imageFileId
-  });
-  showToast(res.message, res.success ? 'success' : 'error');
-  if (res.success) { closeModal(); loadInventoryPage(); }
+
+  closeModal();
+  loadInventoryPage();
 }
 
 function openAdjustStockModal(productId, name) {

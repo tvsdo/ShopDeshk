@@ -79,8 +79,28 @@ async function processSyncQueue() {
     const job = state.syncQueue[0];
     const res = await apiCall(job.action, job.data, true);
     if (res && res.success) {
+      if (job.action === 'saveProduct' && res.data && res.data.ProductID && job._tempId) {
+        const idx = state.cache.products.findIndex(p => p.ProductID === job._tempId);
+        if (idx !== -1) {
+          const curStk = state.cache.products[idx].CurrentStock;
+          state.cache.products[idx] = Object.assign({}, res.data, { CurrentStock: curStk });
+          saveCache('products', state.cache.products);
+        }
+        state.syncQueue.forEach(qJob => {
+          if (qJob.action === 'createSale' && Array.isArray(qJob.data.items)) {
+            qJob.data.items.forEach(it => {
+              if (it.productId === job._tempId) it.productId = res.data.ProductID;
+            });
+          }
+        });
+      }
       state.syncQueue.shift();
       saveSyncQueue();
+      if (state.syncQueue.length === 0) {
+        apiCall('getProducts', {}, true).then(pRes => {
+          if (pRes && pRes.success) saveCache('products', pRes.data);
+        });
+      }
     } else if (res && res.code === 'UNAUTHORIZED') {
       break;
     } else {
@@ -273,10 +293,8 @@ function initAppShell(activeTab, onBackgroundDataReady = null) {
     apiCall('getSettings', {}, true),
     apiCall('getSales', {}, true)
   ]).then(([pRes, sRes, salesRes]) => {
-    if (pRes && pRes.success && Array.isArray(pRes.data)) {
-      // Merge server products while preserving any unsynced local products
-      const unsyncedProds = state.cache.products.filter(p => String(p.ProductID).startsWith('LOCAL-'));
-      saveCache('products', [...unsyncedProds, ...pRes.data]);
+    if (pRes && pRes.success && Array.isArray(pRes.data) && state.syncQueue.length === 0) {
+      saveCache('products', pRes.data);
     }
     if (salesRes && salesRes.success && Array.isArray(salesRes.data)) {
       const unsyncedSales = state.cache.sales.filter(s => String(s.SaleID).startsWith('LOCAL-'));
@@ -498,6 +516,8 @@ function addToPosCart(productId) {
   } else {
     state.posCart.push({
       productId: prod.ProductID,
+      barcode: prod.Barcode || '',
+      sku: prod.SKU || '',
       name: prod.Name,
       qty: 1,
       price: Number(prod.SellingPrice) || 0,
@@ -523,7 +543,15 @@ function saveProductLocalFirst(prodData) {
 
   state.cache.products.unshift(newProd);
   saveCache('products', state.cache.products);
-  enqueueBackgroundSync('saveProduct', prodData);
+  state.syncQueue.push({
+    id: 'Q-' + Date.now(),
+    action: 'saveProduct',
+    _tempId: tempId,
+    data: prodData,
+    createdAt: Date.now()
+  });
+  saveSyncQueue();
+  setTimeout(processSyncQueue, 300);
   return newProd;
 }
 

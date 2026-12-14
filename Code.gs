@@ -1279,6 +1279,7 @@ function actionAdjustStock_(payload, session) {
   const now = new Date().toISOString();
 
   updateRowById_('Products', 'ProductID', productId, { CurrentStock: newStock });
+  updateRowById_('Inventory', 'ProductID', productId, { StockQty: newStock, LastUpdated: now });
   appendRow_('StockTransactions', {
     StockTxID: generateUniqueId_('StockTransactions', 'STK'),
     BusinessID: session.businessId,
@@ -1348,7 +1349,14 @@ function actionCreateSale_(payload, session) {
 
   const products = getAllRows_('Products').filter(p => p.BusinessID === session.businessId);
   const prodMap = {};
-  products.forEach(p => { prodMap[p.ProductID] = p; });
+  const prodByBarcode = {};
+  const prodByName = {};
+  products.forEach(p => {
+    prodMap[String(p.ProductID).trim()] = p;
+    if (p.Barcode) prodByBarcode[String(p.Barcode).trim().toLowerCase()] = p;
+    if (p.SKU) prodByBarcode[String(p.SKU).trim().toLowerCase()] = p;
+    if (p.Name) prodByName[String(p.Name).trim().toLowerCase()] = p;
+  });
 
   const processedItems = items.map(it => {
     const qty = Number(it.qty) || 1;
@@ -1363,9 +1371,14 @@ function actionCreateSale_(payload, session) {
     discountTotal += itemDisc;
     taxTotal += taxAmt;
 
+    // Resolve actual ProductID even if frontend sent a temporary LOCAL-PRD-... ID
+    let matchedProd = prodMap[String(it.productId || '').trim()]
+      || prodByBarcode[String(it.barcode || it.sku || '').trim().toLowerCase()]
+      || prodByName[String(it.name || '').trim().toLowerCase()];
+
     return {
-      ProductID: it.productId || '',
-      ProductName: it.name || 'Item',
+      ProductID: matchedProd ? matchedProd.ProductID : (it.productId || ''),
+      ProductName: it.name || (matchedProd ? matchedProd.Name : 'Item'),
       Qty: qty,
       UnitPrice: price,
       Discount: itemDisc,
@@ -1438,7 +1451,9 @@ function actionCreateSale_(payload, session) {
     if (it.ProductID && prodMap[it.ProductID]) {
       const prod = prodMap[it.ProductID];
       const newStock = Math.max(0, (Number(prod.CurrentStock) || 0) - it.Qty);
+      prod.CurrentStock = newStock; // Update in-memory map for multi-line items
       updateRowById_('Products', 'ProductID', it.ProductID, { CurrentStock: newStock });
+      updateRowById_('Inventory', 'ProductID', it.ProductID, { StockQty: newStock, LastUpdated: now });
 
       appendRow_('StockTransactions', {
         StockTxID: generateUniqueId_('StockTransactions', 'STK'),
@@ -2072,6 +2087,7 @@ function actionCreateSalesReturn_(payload, session) {
   if (prod) {
     const newStock = (Number(prod.CurrentStock) || 0) + qty;
     updateRowById_('Products', 'ProductID', productId, { CurrentStock: newStock });
+  updateRowById_('Inventory', 'ProductID', productId, { StockQty: newStock, LastUpdated: now });
     appendRow_('StockTransactions', {
       StockTxID: generateUniqueId_('StockTransactions', 'STK'),
       BusinessID: session.businessId,
@@ -2129,6 +2145,7 @@ function actionCreatePurchaseReturn_(payload, session) {
   if (prod) {
     const newStock = Math.max(0, (Number(prod.CurrentStock) || 0) - qty);
     updateRowById_('Products', 'ProductID', productId, { CurrentStock: newStock });
+  updateRowById_('Inventory', 'ProductID', productId, { StockQty: newStock, LastUpdated: now });
     appendRow_('StockTransactions', {
       StockTxID: generateUniqueId_('StockTransactions', 'STK'),
       BusinessID: session.businessId,

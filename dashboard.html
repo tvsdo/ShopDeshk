@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>ShopDeshk — Home POS & Quick Scan</title>
+<title>ShopDeshk — My Shop Products</title>
 <link rel="stylesheet" href="styles.css" />
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -45,102 +45,48 @@
 <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <div class="modal-head">
-      <strong id="modalTitle" style="font-size:16px;">Modal</strong>
+      <strong id="modalTitle" style="font-size:16px;">Product Options</strong>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div id="modalBody"></div>
   </div>
 </div>
-<div id="printArea" class="hidden"></div>
 
 <script src="app.js"></script>
 <script>
-let homeTab = 'ITEMS'; // 'ITEMS' or 'BILL'
 let homeLowStockOnly = false;
 
 window.addEventListener('DOMContentLoaded', () => {
-  if (!initAppShell('dashboard', () => renderCleanHome())) return;
-  renderCleanHome();
+  if (!initAppShell('dashboard', () => renderMyShopHome())) return;
+  renderMyShopHome();
 });
 
-function renderCleanHome() {
+function renderMyShopHome() {
   const ordersEl = document.getElementById('hdrOrdersCount');
   if (ordersEl) ordersEl.textContent = state.cache.sales.length;
 
   const lowCount = state.cache.products.filter(p => (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0)).length;
-  const cartQty = state.posCart.reduce((a, b) => a + b.qty, 0);
 
   document.getElementById('mainContainer').innerHTML = `
-    <!-- Clean Vittakosh-Inspired Scan & Bill Box -->
+    <!-- Clean My Shop Header & Scan-to-Stock Box (No Quick Bill Clutter) -->
     <div class="scan-hero-box">
-      <div class="scan-tabs-row">
-        <button id="hTabItems" class="scan-tab ${homeTab === 'ITEMS' ? 'active' : ''}" onclick="switchHomeTab('ITEMS')">
-          Shop items: ${state.cache.products.length}
-        </button>
-        <button id="hTabBill" class="scan-tab ${homeTab === 'BILL' ? 'active' : ''}" onclick="switchHomeTab('BILL')">
-          Quick Bill <span class="badge badge-warning" id="homeCartBadge">${cartQty}</span>
-        </button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:800;color:#78350f;">🏪 Shop items: ${state.cache.products.length}</div>
+        <button class="btn btn-sm btn-outline" style="padding:5px 10px;font-size:12px;" onclick="openHomeGroceryProductModal()">+ Manual Add</button>
       </div>
 
       <div class="scan-search-row">
-        <input id="homeSearchInput" class="form-control" style="margin:0;" placeholder="Search barcode or item name..." oninput="renderHomeProductList()" onkeydown="handleHomeScanEnter(event)" />
-        <button class="scan-icon-btn" title="Camera Scan to Bill" onclick="startHomeScan('BILL')">📷</button>
-        <button class="scan-icon-btn" title="Scan & Add New Product" onclick="startHomeScan('STOCK')">📦</button>
+        <input id="homeSearchInput" class="form-control" style="margin:0;" placeholder="Search barcode or item name..." oninput="renderHomeProductsOnly()" onkeydown="handleHomeStockSearchEnter(event)" />
+        <button class="scan-icon-btn" title="Scan Barcode" onclick="startHomeScanToStock()">📷</button>
       </div>
 
-      <button class="btn-scan-cta" onclick="startHomeScan('BILL')">
-        <span>📷</span> <span>Scan & Quick Bill (${fmtMoney(calcCartGrandTotal())})</span>
+      <button class="btn-scan-cta" onclick="startHomeScanToStock()">
+        <span>📷</span> <span>Scan and Stock</span>
       </button>
     </div>
 
-    <!-- TAB 1: SHOP ITEMS WITH AUTO-HOSTED PRODUCT IMAGES -->
-    <div id="homeItemsPane" class="${homeTab === 'ITEMS' ? '' : 'hidden'}">
-      <div id="homeProductList"></div>
-
-      ${cartQty > 0 ? `
-        <div class="card" style="background:var(--grad-hero);color:#fff;display:flex;justify-content:space-between;align-items:center;cursor:pointer;margin-top:8px;" onclick="switchHomeTab('BILL')">
-          <div>
-            <div style="font-size:11px;opacity:0.85;">${cartQty} items ready for billing</div>
-            <strong style="font-size:16px;">Checkout & Thermal Print (${fmtMoney(calcCartGrandTotal())}) →</strong>
-          </div>
-          <span class="badge" style="background:#fff;color:var(--primary);font-size:13px;">Bill Now</span>
-        </div>
-      ` : ''}
-    </div>
-
-    <!-- TAB 2: INSTANT QUICK BILL CART -->
-    <div id="homeBillPane" class="${homeTab === 'BILL' ? '' : 'hidden'}">
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong style="font-size:14px;">Quick Bill Cart (${state.posCart.length})</strong>
-          <button class="btn btn-sm btn-outline" onclick="startHomeScan('BILL')">+ Scan Item</button>
-        </div>
-        <div id="homeCartList"></div>
-
-        <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px;">
-          <div class="grid-2">
-            <div class="form-group"><label class="form-label">Customer Name</label><input id="hqCustName" class="form-control" value="Walk-in Customer" /></div>
-            <div class="form-group"><label class="form-label">Mobile (WhatsApp)</label><input id="hqCustMob" class="form-control" type="tel" placeholder="Optional mobile" /></div>
-          </div>
-          <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label">Payment Mode</label>
-              <select id="hqPayMode" class="form-control">
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="Card">Card</option>
-                <option value="Credit">Credit (Udhaar)</option>
-              </select>
-            </div>
-            <div class="form-group"><label class="form-label">Grand Total</label><input class="form-control" style="font-weight:800;color:var(--primary);" value="${fmtMoney(calcCartGrandTotal())}" readonly /></div>
-          </div>
-          <div class="grid-2">
-            <button class="btn btn-outline" onclick="submitHomeQuickBill(false)">Save & Show QR</button>
-            <button class="btn btn-primary" onclick="submitHomeQuickBill(true)">🖨️ Save & Thermal Print</button>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- All Shop Products List (Tap any product to Edit / Adjust Stock / Delete) -->
+    <div id="homeProductsList"></div>
 
     <!-- Compact Donate for Coffee Bar -->
     <div class="coffee-footer-banner" style="padding:12px 14px;margin-top:14px;">
@@ -154,113 +100,47 @@ function renderCleanHome() {
     ${lowCount > 0 ? `<button class="low-stock-pill" onclick="toggleHomeLowStock()">📉 Low stock (${lowCount})</button>` : ''}
   `;
 
-  renderHomeProductList();
-  renderHomeCartList();
-}
-
-function switchHomeTab(tab) {
-  homeTab = tab;
-  document.getElementById('hTabItems')?.classList.toggle('active', tab === 'ITEMS');
-  document.getElementById('hTabBill')?.classList.toggle('active', tab === 'BILL');
-  document.getElementById('homeItemsPane')?.classList.toggle('hidden', tab !== 'ITEMS');
-  document.getElementById('homeBillPane')?.classList.toggle('hidden', tab !== 'BILL');
+  renderHomeProductsOnly();
 }
 
 function toggleHomeLowStock() {
   homeLowStockOnly = !homeLowStockOnly;
-  showToast(homeLowStockOnly ? 'Showing low stock items' : 'Showing all items', 'info');
-  renderHomeProductList();
+  showToast(homeLowStockOnly ? 'Showing low stock items only' : 'Showing all shop items', 'info');
+  renderHomeProductsOnly();
 }
 
-function handleHomeScanEnter(e) {
+function handleHomeStockSearchEnter(e) {
   if (e.key === 'Enter') {
     e.preventDefault();
     const code = e.target.value.trim();
     if (!code) return;
-    processHomeBarcode(code, 'BILL');
+    handleHomeScannedStockBarcode(code);
     e.target.value = '';
   }
 }
 
-function startHomeScan(mode) {
-  openCameraBarcodeScanner((code) => {
-    processHomeBarcode(code, mode);
-    if (mode === 'STOCK') closeModal();
-  }, mode === 'STOCK' ? '📷 Scan & Stock Product' : '📷 Scan Product to Bill');
+function startHomeScanToStock() {
+  openCameraBarcodeScanner(async (code) => {
+    closeModal();
+    await handleHomeScannedStockBarcode(code);
+  }, '📷 Scan Product Barcode');
 }
 
-async function processHomeBarcode(rawCode, mode) {
+async function handleHomeScannedStockBarcode(rawCode) {
   const existing = findProductByCode(rawCode);
   playScanBeep();
-
   if (existing) {
-    if (mode === 'STOCK') {
-      window.location.href = `stock.html?barcode=${encodeURIComponent(rawCode)}`;
-      return;
-    }
-    addToPosCart(existing.ProductID);
-    renderCleanHome();
-    showToast(`Added: ${existing.Name} (${fmtMoney(existing.SellingPrice)})`, 'success');
+    openProductTouchSheet(existing.ProductID);
   } else {
-    closeModal();
     showToast('Fetching product details & image...', 'info');
     const info = await lookupProductByBarcodeOnline(rawCode);
-    openHomeAutoAddModal(rawCode, info);
+    openHomeGroceryProductModal(null, rawCode, info);
   }
 }
 
-function openHomeAutoAddModal(barcode, info = null) {
-  const fName = info?.name || '';
-  const fBrand = info?.brand || '';
-  const fCat = info?.category || 'General';
-  const fImg = info?.image || '';
-  const fMrp = info?.mrp || '';
-
-  openModal('New Scanned Product (Auto-Hosted)', `
-    <div style="background:var(--primary-soft);padding:8px 10px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-      <span>${info?.found ? '✅ Auto-filled via ' + escapeHtml(info.source) : '🔍 Barcode: ' + escapeHtml(barcode)}</span>
-      <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(barcode)}')">🌐 Google</button>
-    </div>
-    ${fImg ? `<div style="text-align:center;margin-bottom:10px;"><img src="${escapeHtml(fImg)}" style="height:68px;border-radius:10px;border:1px solid #e2e8f0;padding:4px;background:#fff;" alt="Product" /></div>` : ''}
-    <form onsubmit="saveHomeAutoProduct(event, '${escapeHtml(fBrand)}', '${escapeHtml(fCat)}', '${escapeHtml(fImg)}')">
-      <div class="form-group"><label class="form-label">Barcode *</label><input id="haBarcode" class="form-control" value="${escapeHtml(barcode)}" required /></div>
-      <div class="form-group"><label class="form-label">Product Name *</label><input id="haName" class="form-control" value="${escapeHtml(fName)}" required autofocus /></div>
-      <div class="grid-3">
-        <div class="form-group"><label class="form-label">Buy Price</label><input id="haBuy" type="number" step="0.01" class="form-control" value="0" /></div>
-        <div class="form-group"><label class="form-label">Sell Price *</label><input id="haSell" type="number" step="0.01" class="form-control" value="${fMrp}" required /></div>
-        <div class="form-group"><label class="form-label">Stock Qty</label><input id="haStock" type="number" class="form-control" value="10" /></div>
-      </div>
-      <button type="submit" class="btn btn-primary btn-block">Save Product & Add to Bill</button>
-    </form>
-  `);
-}
-
-function saveHomeAutoProduct(e, brand, category, imageUrl) {
-  e.preventDefault();
-  const savedProd = saveProductLocalFirst({
-    Name: document.getElementById('haName').value.trim(),
-    Barcode: document.getElementById('haBarcode').value.trim(),
-    SKU: document.getElementById('haBarcode').value.trim(),
-    Category: category || 'General',
-    Brand: brand || '',
-    Unit: 'PCS',
-    PurchasePrice: Number(document.getElementById('haBuy').value) || 0,
-    SellingPrice: Number(document.getElementById('haSell').value) || 0,
-    MRP: Number(document.getElementById('haSell').value) || 0,
-    OpeningStock: Number(document.getElementById('haStock').value) || 10,
-    MinStock: 5,
-    GSTRate: 0,
-    ImageURL: imageUrl || ''
-  });
-  addToPosCart(savedProd.ProductID);
-  closeModal();
-  renderCleanHome();
-  showToast('Saved locally & syncing to Google Sheets!', 'success');
-}
-
-function renderHomeProductList() {
+function renderHomeProductsOnly() {
   const q = (document.getElementById('homeSearchInput')?.value || '').toLowerCase();
-  const box = document.getElementById('homeProductList');
+  const box = document.getElementById('homeProductsList');
   if (!box) return;
 
   const items = state.cache.products.filter(p => {
@@ -273,9 +153,8 @@ function renderHomeProductList() {
     box.innerHTML = `
       <div class="card empty-state" style="padding:36px 16px;">
         <div style="font-size:32px;margin-bottom:8px;">⬆️</div>
-        <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;">Welcome! Tap "Scan & Quick Bill" above to add items</div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Scanned product names & images are fetched automatically and saved locally for instant speed.</div>
-        <button class="btn btn-sm btn-primary" onclick="startHomeScan('STOCK')">📷 Scan First Product</button>
+        <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;">Welcome! Tap "Scan and Stock" above to add items</div>
+        <div style="font-size:12px;color:var(--muted);">Tap any product in this list anytime to edit price, update stock, or delete.</div>
       </div>
     `;
     return;
@@ -283,9 +162,8 @@ function renderHomeProductList() {
 
   box.innerHTML = items.map(p => {
     const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
-    const inCart = state.posCart.find(c => c.productId === p.ProductID);
     return `
-      <div class="prod-grid-card" onclick="tapHomeAddProduct('${p.ProductID}')">
+      <div class="prod-grid-card" onclick="openProductTouchSheet('${p.ProductID}')">
         <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
           <div class="prod-thumb">
             ${p.ImageURL ? `<img src="${escapeHtml(p.ImageURL)}" alt="" onerror="this.parentElement.textContent='🛍️'" />` : '🛍️'}
@@ -293,90 +171,194 @@ function renderHomeProductList() {
           <div style="min-width:0;">
             <div class="list-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
             <div class="list-sub" style="color:${isLow ? 'var(--danger)' : 'var(--muted)'};font-weight:${isLow ? '700' : '500'};">
-              ${p.CurrentStock} ${escapeHtml(p.Unit)} ${p.Barcode ? '• #' + escapeHtml(p.Barcode) : ''}
+              ${p.CurrentStock} ${escapeHtml(p.Unit || 'pc')} ${p.Barcode ? '• #' + escapeHtml(p.Barcode) : ''}
             </div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <strong style="font-size:15px;">${fmtMoney(p.SellingPrice)}</strong>
-          <span class="badge ${inCart ? 'badge-success' : 'badge-warning'}">${inCart ? 'In Bill: ' + inCart.qty : '+ Add'}</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <strong style="font-size:16px;color:var(--text);">${fmtMoney(p.SellingPrice)}</strong>
+          <span style="font-size:16px;color:#ea8c00;">⚙️</span>
         </div>
       </div>
     `;
   }).join('');
 }
 
-function tapHomeAddProduct(productId) {
-  addToPosCart(productId);
-  playScanBeep();
-  renderCleanHome();
-}
+// TOUCH ANY PRODUCT ON HOME -> SHOW EDIT / STOCK / DELETE ACTION SHEET
+function openProductTouchSheet(productId) {
+  const p = state.cache.products.find(x => x.ProductID === productId);
+  if (!p) return;
 
-function renderHomeCartList() {
-  const list = document.getElementById('homeCartList');
-  if (!list) return;
-  if (!state.posCart.length) {
-    list.innerHTML = `<div class="empty-state">No items in Quick Bill yet. Scan or tap products to add.</div>`;
-    return;
-  }
-  list.innerHTML = state.posCart.map((it, idx) => `
-    <div style="border-bottom:1px solid var(--border);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <div style="flex:1;">
-        <div style="font-size:13px;font-weight:700;">${escapeHtml(it.name)}</div>
-        <div style="font-size:11px;color:var(--muted);">${fmtMoney(it.price)} × ${it.qty} = <strong>${fmtMoney(it.qty * it.price)}</strong></div>
+  openModal('Manage Product', `
+    <div style="display:flex;align-items:center;gap:12px;background:var(--surface-soft);padding:12px;border-radius:14px;margin-bottom:14px;">
+      <div class="prod-thumb" style="width:54px;height:54px;">
+        ${p.ImageURL ? `<img src="${escapeHtml(p.ImageURL)}" alt="" onerror="this.parentElement.textContent='🛍️'" />` : '🛍️'}
       </div>
-      <div style="display:flex;align-items:center;gap:4px;">
-        <button class="btn btn-sm btn-outline" onclick="modHomeCart(${idx}, -1)">-</button>
-        <strong style="min-width:22px;text-align:center;font-size:13px;">${it.qty}</strong>
-        <button class="btn btn-sm btn-outline" onclick="modHomeCart(${idx}, 1)">+</button>
-        <button class="btn btn-sm btn-danger" onclick="delHomeCart(${idx})">✕</button>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:15px;font-weight:800;color:var(--text);">${escapeHtml(p.Name)}</div>
+        <div style="font-size:12px;color:var(--muted);">Sell: <strong>${fmtMoney(p.SellingPrice)}</strong> • Buy: ${fmtMoney(p.PurchasePrice)}</div>
+        <div style="font-size:12px;color:var(--primary);font-weight:700;">Current Stock: ${p.CurrentStock} ${escapeHtml(p.Unit || 'pc')}</div>
       </div>
     </div>
-  `).join('');
+
+    <!-- Quick Stock +/- Box -->
+    <div style="border:1px solid var(--border);border-radius:14px;padding:12px;margin-bottom:12px;">
+      <div style="font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:8px;">Quick Stock Update (+ Add / - Reduce)</div>
+      <div style="display:flex;gap:8px;">
+        <input id="quickAdjInput" type="number" class="form-control" placeholder="e.g. 10 or -2" />
+        <button class="btn btn-success" onclick="applyHomeQuickStock('${p.ProductID}')">Update</button>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <button class="btn btn-primary" onclick='openHomeGroceryProductModal(${JSON.stringify(p).replace(/'/g, "&#39;")})'>✏️ Edit Product</button>
+      <button class="btn btn-danger" onclick="confirmDeleteHomeProduct('${p.ProductID}', '${escapeHtml(p.Name)}')">🗑️ Delete</button>
+    </div>
+  `);
 }
 
-function modHomeCart(idx, delta) {
-  state.posCart[idx].qty += delta;
-  if (state.posCart[idx].qty <= 0) state.posCart.splice(idx, 1);
-  saveCartState();
-  renderCleanHome();
-}
-
-function delHomeCart(idx) {
-  state.posCart.splice(idx, 1);
-  saveCartState();
-  renderCleanHome();
-}
-
-function submitHomeQuickBill(autoThermalPrint) {
-  if (!state.posCart.length) {
-    showToast('Scan or add at least one product first!', 'error');
+function applyHomeQuickStock(productId) {
+  const delta = Number(document.getElementById('quickAdjInput')?.value || 0);
+  if (!delta) {
+    showToast('Enter quantity to add or reduce', 'error');
     return;
   }
-  const grand = calcCartGrandTotal();
-  const mode = document.getElementById('hqPayMode').value;
-  const created = createSaleLocalFirst({
-    customerId: 'WALK-IN',
-    customerName: document.getElementById('hqCustName').value.trim() || 'Walk-in Customer',
-    customerMobile: document.getElementById('hqCustMob').value.trim(),
-    items: state.posCart,
-    discountTotal: 0,
-    paymentMode: mode,
-    paidAmount: mode === 'Credit' ? 0 : grand
+  const prod = state.cache.products.find(p => p.ProductID === productId);
+  if (!prod) return;
+  prod.CurrentStock = Math.max(0, (Number(prod.CurrentStock) || 0) + delta);
+  saveCache('products', state.cache.products);
+  enqueueBackgroundSync('adjustStock', { ProductID: productId, qtyChange: delta, note: 'Home Quick Stock Update' });
+  closeModal();
+  renderMyShopHome();
+  showToast(`Stock updated: ${prod.Name} (${prod.CurrentStock})`, 'success');
+}
+
+function confirmDeleteHomeProduct(productId, name) {
+  showConfirmDialog('Delete Product', `Remove "${name}" from your shop?`, () => {
+    const idx = state.cache.products.findIndex(p => p.ProductID === productId);
+    if (idx !== -1) {
+      state.cache.products.splice(idx, 1);
+      saveCache('products', state.cache.products);
+    }
+    enqueueBackgroundSync('deleteProduct', { ProductID: productId });
+    renderMyShopHome();
+    showToast('Product deleted!', 'success');
   });
+}
 
-  state.posCart = [];
-  saveCartState();
-  homeTab = 'ITEMS';
-  renderCleanHome();
-  showToast('Bill created instantly & syncing in background!', 'success');
+// 4-FIELD CLEAN GROCERY ADD / EDIT MODAL
+function openHomeGroceryProductModal(prod = null, prefillBarcode = '', fetchedInfo = null) {
+  const isEdit = !!prod;
+  const barcodeVal = isEdit ? (prod.Barcode || '') : (prefillBarcode || '');
+  const fName = isEdit ? prod.Name : (fetchedInfo?.name || '');
+  const fCat = isEdit ? (prod.Category || 'Grocery') : (fetchedInfo?.category || 'Grocery');
+  const fImg = isEdit ? (prod.ImageURL || '') : (fetchedInfo?.image || '');
+  const fBuy = isEdit ? (prod.PurchasePrice || '') : '';
+  const fSell = isEdit ? (prod.SellingPrice || '') : (fetchedInfo?.mrp || '');
+  const fStock = isEdit ? (prod.CurrentStock || 0) : '';
 
-  if (autoThermalPrint) {
-    triggerDirectThermalPrint(created.sale, created.items, '80mm');
+  const categories = ['Grocery', 'Snacks & Chips', 'Beverages', 'Spices & Masala', 'Dairy & Bakery', 'Personal Care', 'Household', 'Others'];
+
+  openModal(isEdit ? 'Edit Product' : 'Add New Product', `
+    ${barcodeVal ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:#64748b;">
+        <span>Barcode: <strong>${escapeHtml(barcodeVal)}</strong></span>
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(barcodeVal)}')">🌐 Google</button>
+      </div>
+    ` : ''}
+    <form onsubmit="submitHomeGroceryProduct(event, '${isEdit ? prod.ProductID : ''}', '${escapeHtml(fImg)}')">
+      <input type="hidden" id="hgBarcode" value="${escapeHtml(barcodeVal)}" />
+
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+        <div style="width:74px;height:74px;border-radius:14px;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+          ${fImg ? `<img src="${escapeHtml(fImg)}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:30px;">🛍️</span>'}
+        </div>
+        <div style="flex:1;background:#f5f3e7;padding:8px 10px;border-radius:12px;">
+          <div style="font-size:11px;font-weight:700;color:#78716c;margin-bottom:4px;">Product name *</div>
+          <input id="hgName" class="form-control" style="background:#fff;font-weight:700;" required value="${escapeHtml(fName)}" placeholder="e.g. Classic Salted Potato Chips" autofocus />
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Buying price of 1 Piece (₹)</span>
+        <input id="hgBuy" type="number" step="0.01" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" value="${fBuy}" placeholder="00" />
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Your selling price of 1 Piece (₹) *</span>
+        <input id="hgSell" type="number" step="0.01" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" required value="${fSell}" placeholder="00" />
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Current pieces in shop</span>
+        <input id="hgStock" type="number" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" value="${fStock}" placeholder="00" />
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:16px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Category</span>
+        <select id="hgCat" class="form-control" style="width:165px;font-weight:700;">
+          ${categories.map(c => `<option value="${c}" ${c === fCat ? 'selected' : ''}>${c}</option>`).join('')}
+          ${!categories.includes(fCat) ? `<option value="${escapeHtml(fCat)}" selected>${escapeHtml(fCat)}</option>` : ''}
+        </select>
+      </div>
+
+      <button type="submit" style="width:100%;padding:14px;border-radius:12px;border:none;background:#ea8c00;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">
+        ${isEdit ? 'Save Changes' : 'Add stock'}
+      </button>
+    </form>
+  `);
+}
+
+function submitHomeGroceryProduct(e, productId, presetImg = '') {
+  e.preventDefault();
+  const name = document.getElementById('hgName').value.trim();
+  const barcode = document.getElementById('hgBarcode').value.trim();
+  const buy = Number(document.getElementById('hgBuy').value) || 0;
+  const sell = Number(document.getElementById('hgSell').value) || 0;
+  const stock = Number(document.getElementById('hgStock').value) || 0;
+  const cat = document.getElementById('hgCat').value || 'Grocery';
+
+  if (productId) {
+    const idx = state.cache.products.findIndex(p => p.ProductID === productId);
+    if (idx !== -1) {
+      const oldStock = Number(state.cache.products[idx].CurrentStock) || 0;
+      state.cache.products[idx].Name = name;
+      state.cache.products[idx].PurchasePrice = buy;
+      state.cache.products[idx].SellingPrice = sell;
+      state.cache.products[idx].CurrentStock = stock;
+      state.cache.products[idx].Category = cat;
+      saveCache('products', state.cache.products);
+
+      enqueueBackgroundSync('updateProduct', {
+        ProductID: productId, Name: name, Barcode: barcode, SKU: barcode,
+        Category: cat, Unit: 'pc', PurchasePrice: buy, SellingPrice: sell, MRP: sell, MinStock: 5, GSTRate: 0, ImageURL: presetImg
+      });
+      if (stock !== oldStock) {
+        enqueueBackgroundSync('adjustStock', { ProductID: productId, qtyChange: stock - oldStock, note: 'Edited stock on Home' });
+      }
+    }
+    showToast('Product updated!', 'success');
   } else {
-    showInvoiceSuccessModal(created.sale, created.items, 'TPL-02');
+    saveProductLocalFirst({
+      Name: name,
+      Barcode: barcode,
+      SKU: barcode,
+      Category: cat,
+      Brand: '',
+      Unit: 'pc',
+      PurchasePrice: buy,
+      SellingPrice: sell,
+      MRP: sell,
+      OpeningStock: stock,
+      MinStock: 5,
+      GSTRate: 0,
+      ImageURL: presetImg || ''
+    });
+    showToast('Product added to shop!', 'success');
   }
-  trackBillAndCheckDonationPopup();
+
+  closeModal();
+  renderMyShopHome();
 }
 </script>
 </body>

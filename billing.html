@@ -3,50 +3,298 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>ShopDeshk — Billing & POS</title>
+<title>ShopDeshk — Split-Screen Camera POS</title>
 <link rel="stylesheet" href="styles.css" />
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  body { background: #ffffff; padding-bottom: 0; }
+  .split-pos-wrap {
+    max-width: 680px;
+    margin: 0 auto;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    overflow: hidden;
+  }
+  /* TOP CAMERA ZONE */
+  .cam-zone {
+    position: relative;
+    width: 100%;
+    height: 36vh;
+    min-height: 215px;
+    max-height: 290px;
+    background: #0f172a;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  #livePosCamera {
+    width: 100%;
+    height: 100%;
+  }
+  #livePosCamera video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
+  .cam-overlay-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: linear-gradient(180deg, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 100%);
+    color: #fff;
+  }
+  .cam-ctrl-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255,255,255,0.2);
+    color: #fff;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .cam-quick-search-bar {
+    position: absolute;
+    bottom: 8px; left: 10px; right: 10px;
+    z-index: 15;
+    display: flex;
+    gap: 6px;
+  }
+  .cam-quick-input {
+    flex: 1;
+    padding: 8px 12px;
+    border-radius: 99px;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(15, 23, 42, 0.78);
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+  }
+  .cam-quick-input::placeholder { color: #cbd5e1; }
+
+  /* MIDDLE BILL HEADER BAR */
+  .bill-mid-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+    flex-shrink: 0;
+  }
+  .bill-mid-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: #4d7c0f;
+  }
+  .btn-loose-item {
+    background: #f5f3e7;
+    border: 1.5px solid #d6d3c4;
+    color: #57534e;
+    padding: 7px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* SCROLLABLE STACKED BILL ITEMS */
+  .bill-items-scroll {
+    flex: 1;
+    overflow-y: auto;
+    background: #fff;
+  }
+  .bill-row {
+    display: grid;
+    grid-template-columns: 42px 1fr auto auto 36px 36px;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .bill-row-img {
+    width: 38px; height: 38px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    font-size: 18px;
+  }
+  .bill-row-img img { width: 100%; height: 100%; object-fit: cover; }
+  .bill-row-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bill-row-qty {
+    font-size: 13px;
+    font-weight: 600;
+    color: #64748b;
+    padding: 4px 8px;
+    background: #f8fafc;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .bill-row-price {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+    text-align: right;
+    min-width: 52px;
+  }
+  .bill-row-act {
+    border: none;
+    background: none;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    height: 32px;
+  }
+
+  /* BOTTOM CHECKOUT ACTION BAR */
+  .pos-bottom-checkout {
+    border-top: 1.5px solid #e2e8f0;
+    background: #fff;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  }
+  .total-box {
+    min-width: 82px;
+    cursor: pointer;
+  }
+  .total-lbl { font-size: 12px; color: #64748b; font-weight: 700; }
+  .total-val { font-size: 22px; font-weight: 900; color: #0f172a; line-height: 1.1; }
+  .pay-btns-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    flex: 1;
+  }
+  .btn-pay-online {
+    background: #65a30d;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 6px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-pay-cash {
+    background: #ea8c00;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 13px 6px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-pay-udhaar {
+    background: #f5f3e7;
+    color: #57534e;
+    border: 1.5px solid #d6d3c4;
+    border-radius: 10px;
+    padding: 13px 6px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* INSTANT SELLING PRICE POPUP (IMAGE 2 STYLE) */
+  .quick-price-input {
+    width: 100%;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 900;
+    padding: 12px;
+    border: 2px solid #cbd5e1;
+    border-radius: 14px;
+    color: #0f172a;
+    margin: 6px 0 14px;
+    outline: none;
+  }
+  .quick-price-input:focus { border-color: #ea8c00; }
+  .btn-amber-ok {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background: #ea8c00;
+    color: #fff;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+</style>
 </head>
 <body>
 <div id="toastWrap" class="toast-wrap"></div>
-<div id="loader" class="loader-overlay hidden">
-  <div class="spinner"></div>
-  <div style="font-size:13px;font-weight:700;color:#1e1b4b;">Processing Bill...</div>
+
+<div class="split-pos-wrap">
+  <!-- TOP: ALWAYS-ON CAMERA BARCODE SCANNER -->
+  <div class="cam-zone">
+    <div class="cam-overlay-bar">
+      <a href="dashboard.html" class="cam-ctrl-btn" title="Back to Home">‹</a>
+      <strong style="font-size:15px;letter-spacing:0.2px;">Scan Barcode</strong>
+      <button id="torchToggleBtn" class="cam-ctrl-btn" title="Flashlight" onclick="toggleCameraTorch()">🔦</button>
+    </div>
+
+    <div id="livePosCamera"></div>
+
+    <div class="cam-quick-search-bar">
+      <input id="splitSearchInput" class="cam-quick-input" placeholder="Search item or type barcode..." oninput="renderSplitSearchDropdown()" onkeydown="handleSplitBarcodeEnter(event)" />
+    </div>
+  </div>
+
+  <!-- Search Suggestions Strip (only visible when typing) -->
+  <div id="splitSearchDropdown" class="hidden" style="background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:6px 10px;display:flex;gap:6px;overflow-x:auto;flex-shrink:0;"></div>
+
+  <!-- MIDDLE: BILL HEADER & LOOSE ITEM BUTTON -->
+  <div class="bill-mid-bar">
+    <div class="bill-mid-title">Bill <span id="billItemCountLabel" style="font-size:12px;color:#64748b;font-weight:600;"></span></div>
+    <button class="btn-loose-item" onclick="openLooseItemModal()">Loose Item</button>
+  </div>
+
+  <!-- SCROLLABLE LIVE SCANNED ITEMS LIST -->
+  <div id="liveBillItemsContainer" class="bill-items-scroll"></div>
+
+  <!-- BOTTOM: TOTAL + ONLINE / CASH / UDHAAR -->
+  <div class="pos-bottom-checkout">
+    <div class="total-box" onclick="openDiscountEditModal()" title="Tap to edit discount">
+      <div class="total-lbl">Total ✏️</div>
+      <div class="total-val" id="splitGrandTotal">₹0</div>
+      <div id="splitStrikeTotal" class="hidden" style="font-size:11px;color:#94a3b8;text-decoration:line-through;"></div>
+    </div>
+    <div class="pay-btns-row">
+      <button class="btn-pay-online" onclick="checkoutSplitSale('UPI')">Online</button>
+      <button class="btn-pay-cash" onclick="checkoutSplitSale('Cash')">Cash</button>
+      <button class="btn-pay-udhaar" onclick="openUdhaarCheckoutModal()">Udhaar</button>
+    </div>
+  </div>
 </div>
 
-<div class="app-shell">
-  <header class="topbar">
-    <div class="topbar-left">
-      <a href="dashboard.html" class="topbar-logo">SD</a>
-      <div>
-        <div id="hdrShopName" class="topbar-shop">ShopDeshk</div>
-        <div class="topbar-branch"><span class="live-dot"></span> <span id="hdrBranchName">Main Branch</span></div>
-      </div>
-    </div>
-    <div class="topbar-actions">
-      <a class="icon-btn" title="Notifications" href="more.html?mod=notifications">🔔</a>
-      <button class="icon-btn" title="Account" onclick="openProfileModal()">👤</button>
-    </div>
-  </header>
-
-  <main id="mainContainer" class="main-content">
-    <div class="empty-state">Loading POS Billing...</div>
-  </main>
-
-  <nav class="bottom-nav">
-    <a class="nav-item" data-tab="dashboard" href="dashboard.html"><span class="nav-ico">🏠</span><span>Home</span></a>
-    <a class="nav-item active" data-tab="billing" href="billing.html"><span class="nav-ico">🧾</span><span>Billing</span></a>
-    <a class="nav-item" data-tab="stock" href="stock.html"><span class="nav-ico">📦</span><span>Stock</span></a>
-    <a class="nav-item" data-tab="khata" href="khata.html"><span class="nav-ico">📒</span><span>Khata</span></a>
-    <a class="nav-item" data-tab="more" href="more.html"><span class="nav-ico">☰</span><span>More</span></a>
-  </nav>
-</div>
-
+<!-- Modal Container -->
 <div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
   <div class="modal-box">
     <div class="modal-head">
-      <strong id="modalTitle" style="font-size:16px;">Modal</strong>
+      <strong id="modalTitle" style="font-size:16px;">Item Details</strong>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div id="modalBody"></div>
@@ -56,369 +304,460 @@
 
 <script src="app.js"></script>
 <script>
-let posViewTab = 'ITEMS';
-let posLowStockOnly = false;
+let livePosScanner = null;
+let torchOn = false;
+let splitExtraDiscount = 0;
+let isHandlingScan = false;
 
-window.addEventListener('DOMContentLoaded', async () => {
-  if (!initAppShell('billing')) return;
-  const [pRes, cRes] = await Promise.all([
-    apiCall('getProducts', {}, state.cache.products.length > 0),
-    apiCall('getCustomers', {}, state.cache.customers.length > 0)
-  ]);
-  if (pRes.success) saveCache('products', pRes.data);
-  if (cRes.success) saveCache('customers', cRes.data);
-  renderPosPage();
+window.addEventListener('DOMContentLoaded', () => {
+  if (!initAppShell('billing', () => renderLiveBillList())) return;
+  renderLiveBillList();
+  startContinuousSplitCamera();
+
+  // Preload customers silently for Udhaar checkout
+  if (!state.cache.customers.length) {
+    apiCall('getCustomers', {}, true).then(cRes => {
+      if (cRes && cRes.success) saveCache('customers', cRes.data);
+    });
+  }
 });
 
-function renderPosPage() {
-  const container = document.getElementById('mainContainer');
-  const lowCount = state.cache.products.filter(p => (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0)).length;
+let _cameraRunning = false;
+function startContinuousSplitCamera() {
+  if (_cameraRunning) return;
+  try {
+    if (typeof Html5Qrcode === 'undefined') return;
+    if (!livePosScanner) livePosScanner = new Html5Qrcode('livePosCamera');
+    let lastCode = '';
+    let lastTime = 0;
 
-  container.innerHTML = `
-    <div class="section-header" style="margin-bottom:8px;">
-      <div class="section-title">Make Bill / POS</div>
-      <a class="btn btn-sm btn-outline" href="more.html?mod=sales">Past Invoices</a>
-    </div>
-
-    <div class="scan-hero-box">
-      <div class="scan-tabs-row">
-        <button id="posTabItems" class="scan-tab ${posViewTab === 'ITEMS' ? 'active' : ''}" onclick="switchPosTab('ITEMS')">
-          Shop items: ${state.cache.products.length}
-        </button>
-        <button id="posTabCart" class="scan-tab ${posViewTab === 'CART' ? 'active' : ''}" onclick="switchPosTab('CART')">
-          Bill Cart <span class="badge badge-warning" id="cartCountBadge">${state.posCart.reduce((a,b)=>a+b.qty,0)}</span>
-        </button>
-      </div>
-
-      <div class="scan-search-row">
-        <input id="posSearchInput" class="form-control" style="margin:0;" placeholder="Search barcode or item name..." oninput="filterPosProducts()" onkeydown="handlePosBarcodeEnter(event)" />
-        <button class="scan-icon-btn" title="Scan to Bill" onclick="startPosScan('BILL')">📷</button>
-        <button class="scan-icon-btn" title="Scan to Add Stock" onclick="startPosScan('STOCK')">📦</button>
-      </div>
-
-      <button class="btn-scan-cta" onclick="startPosScan('BILL')">
-        <span>📷</span> <span>Scan & Bill Product</span>
-      </button>
-    </div>
-
-    <div id="posItemsPane" class="${posViewTab === 'ITEMS' ? '' : 'hidden'}">
-      <div id="posProductResults"></div>
-      ${state.posCart.length ? `
-        <div class="card" style="background:var(--grad-hero);color:#fff;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="switchPosTab('CART')">
-          <div>
-            <div style="font-size:11px;opacity:0.85;">${state.posCart.reduce((a,b)=>a+b.qty,0)} items in bill</div>
-            <strong style="font-size:16px;">Checkout (${fmtMoney(calcCartGrandTotal())}) →</strong>
-          </div>
-          <span class="badge" style="background:#fff;color:var(--primary);font-size:13px;">Proceed</span>
+    livePosScanner.start(
+      { facingMode: 'environment' },
+      { fps: 15, qrbox: { width: 250, height: 130 } },
+      (decodedText) => {
+        _cameraRunning = true;
+        const now = Date.now();
+        if (isHandlingScan) return;
+        if (decodedText === lastCode && now - lastTime < 1600) return;
+        lastCode = decodedText;
+        lastTime = now;
+        onBarcodeScannedInSplitPos(decodedText);
+      },
+      () => {}
+    ).catch(() => {
+      document.getElementById('livePosCamera').innerHTML = `
+        <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cbd5e1;padding:16px;text-align:center;">
+          <div style="font-size:28px;margin-bottom:6px;">📷</div>
+          <div style="font-size:13px;font-weight:700;">Camera permission needed for live barcode scan</div>
+          <div style="font-size:11px;opacity:0.8;margin-top:3px;">You can also type or scan with USB scanner in the box below</div>
         </div>
-      ` : ''}
-    </div>
-
-    <div id="posCartPane" class="${posViewTab === 'CART' ? '' : 'hidden'}">
-      <div class="card">
-        <div class="form-group">
-          <label class="form-label">Select Customer</label>
-          <select id="posCustomerSelect" class="form-control" onchange="toggleNewCustomerFields()">
-            <option value="WALK-IN">Walk-in Customer</option>
-            <option value="NEW">+ New Customer</option>
-            ${state.cache.customers.map(c => `<option value="${c.CustomerID}">${escapeHtml(c.Name)} (${escapeHtml(c.Mobile)})</option>`).join('')}
-          </select>
-        </div>
-
-        <div id="posNewCustBox" class="grid-2 hidden" style="margin-bottom:10px;">
-          <input id="posNewCustName" class="form-control" placeholder="New Customer Name" />
-          <input id="posNewCustMobile" class="form-control" placeholder="Mobile Number" />
-        </div>
-
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong style="font-size:14px;">Cart Items (${state.posCart.length})</strong>
-          <button class="btn btn-sm btn-outline" onclick="startPosScan('BILL')">+ Scan More</button>
-        </div>
-        <div id="posCartList"></div>
-
-        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:10px;">
-          <div class="grid-2">
-            <div class="form-group"><label class="form-label">Extra Discount (₹)</label><input id="posExtraDiscount" type="number" class="form-control" value="0" min="0" oninput="recalcPosTotals()" /></div>
-            <div class="form-group"><label class="form-label">Coupon Code</label><input id="posCouponCode" class="form-control" placeholder="Optional code" /></div>
-          </div>
-          <div class="grid-2">
-            <div class="form-group">
-              <label class="form-label">Payment Method</label>
-              <select id="posPayMode" class="form-control" onchange="recalcPosTotals()">
-                <option value="Cash">Cash</option>
-                <option value="UPI">UPI</option>
-                <option value="Card">Card</option>
-                <option value="Partial">Partial Payment</option>
-                <option value="Credit">Credit (Udhaar)</option>
-              </select>
-            </div>
-            <div class="form-group"><label class="form-label">Amount Paid (₹)</label><input id="posPaidAmount" type="number" class="form-control" value="0" min="0" /></div>
-          </div>
-
-          <div id="posTotalsSummary" style="background:var(--primary-soft);padding:12px;border-radius:14px;margin-bottom:12px;font-size:13px;"></div>
-          <div class="grid-2">
-            <button class="btn btn-outline" onclick="submitPosSale(false)">Save & View QR</button>
-            <button class="btn btn-primary" onclick="submitPosSale(true)">🖨️ Save & Thermal Print</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    ${lowCount > 0 ? `<button class="low-stock-pill" onclick="togglePosLowStock()">📉 Low stock (${lowCount})</button>` : ''}
-  `;
-
-  filterPosProducts();
-  renderPosCart();
+      `;
+    });
+  } catch (e) {}
 }
 
-function switchPosTab(tab) {
-  posViewTab = tab;
-  document.getElementById('posTabItems')?.classList.toggle('active', tab === 'ITEMS');
-  document.getElementById('posTabCart')?.classList.toggle('active', tab === 'CART');
-  document.getElementById('posItemsPane')?.classList.toggle('hidden', tab !== 'ITEMS');
-  document.getElementById('posCartPane')?.classList.toggle('hidden', tab !== 'CART');
+async function toggleCameraTorch() {
+  if (!livePosScanner) return;
+  try {
+    torchOn = !torchOn;
+    await livePosScanner.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
+    document.getElementById('torchToggleBtn').style.background = torchOn ? '#f59e0b' : 'rgba(255,255,255,0.2)';
+  } catch (e) {
+    showToast('Flashlight not supported on this browser', 'info');
+  }
 }
 
-function togglePosLowStock() {
-  posLowStockOnly = !posLowStockOnly;
-  showToast(posLowStockOnly ? 'Showing low stock items only' : 'Showing all items', 'info');
-  filterPosProducts();
-}
-
-function toggleNewCustomerFields() {
-  document.getElementById('posNewCustBox').classList.toggle('hidden', document.getElementById('posCustomerSelect').value !== 'NEW');
-}
-
-function handlePosBarcodeEnter(e) {
+function handleSplitBarcodeEnter(e) {
   if (e.key === 'Enter') {
     e.preventDefault();
     const code = e.target.value.trim();
     if (!code) return;
-    handleScannedBarcodePos(code, 'BILL');
     e.target.value = '';
+    document.getElementById('splitSearchDropdown').classList.add('hidden');
+    onBarcodeScannedInSplitPos(code);
   }
 }
 
-function startPosScan(mode) {
-  openCameraBarcodeScanner((code) => {
-    handleScannedBarcodePos(code, mode);
-    if (mode === 'STOCK') closeModal();
-  }, mode === 'STOCK' ? '📷 Scan to Add New Product' : '📷 Scan Product to Bill');
-}
-
-async function handleScannedBarcodePos(rawCode, mode) {
-  const q = String(rawCode).trim().toLowerCase();
-  const exact = state.cache.products.find(p => String(p.Barcode).trim().toLowerCase() === q || String(p.SKU).trim().toLowerCase() === q);
-  playScanBeep();
-  if (exact) {
-    if (mode === 'STOCK') {
-      window.location.href = `stock.html?barcode=${encodeURIComponent(rawCode)}`;
-      return;
-    }
-    addToPosCart(exact.ProductID);
-    renderPosPage();
-    showToast(`Added: ${exact.Name} (${fmtMoney(exact.SellingPrice)})`, 'success');
-  } else {
-    closeModal();
-    setLoading(true);
-    const info = await lookupProductByBarcodeOnline(rawCode);
-    setLoading(false);
-    openQuickScanNewProductModal(rawCode, info);
+function renderSplitSearchDropdown() {
+  const q = (document.getElementById('splitSearchInput')?.value || '').trim().toLowerCase();
+  const dd = document.getElementById('splitSearchDropdown');
+  if (!q) {
+    dd.classList.add('hidden');
+    return;
   }
-}
+  const matches = state.cache.products.filter(p =>
+    String(p.Name).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q)
+  ).slice(0, 8);
 
-function openQuickScanNewProductModal(barcode, fetchedInfo = null) {
-  const fName = fetchedInfo?.name || '';
-  const fBrand = fetchedInfo?.brand || '';
-  const fCat = fetchedInfo?.category || 'General';
-  const fImg = fetchedInfo?.image || '';
-  const fMrp = fetchedInfo?.mrp || '';
-
-  openModal('New Scanned Product Setup', `
-    <div style="background:var(--primary-soft);padding:8px 10px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-      <span>${fetchedInfo?.found ? '✅ Auto-filled via ' + escapeHtml(fetchedInfo.source) : '🔍 Barcode: ' + escapeHtml(barcode)}</span>
-      <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(barcode)}')">🌐 Google Lookup</button>
+  if (!matches.length) {
+    dd.classList.remove('hidden');
+    dd.innerHTML = `<button class="btn btn-sm btn-amber" onclick="onBarcodeScannedInSplitPos('${escapeHtml(q)}')">+ Add "${escapeHtml(q)}"</button>`;
+    return;
+  }
+  dd.classList.remove('hidden');
+  dd.innerHTML = matches.map(p => `
+    <div onclick="tapSuggestionAdd('${p.ProductID}')" style="min-width:120px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:6px 9px;cursor:pointer;">
+      <div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+      <div style="font-size:12px;font-weight:800;color:#4d7c0f;">${fmtMoney(p.SellingPrice)}</div>
     </div>
-    <form onsubmit="submitQuickScannedProduct(event, '${escapeHtml(fBrand)}', '${escapeHtml(fCat)}', '${escapeHtml(fImg)}')">
-      <div class="form-group"><label class="form-label">Scanned Barcode *</label><input id="qsBarcode" class="form-control" value="${escapeHtml(barcode)}" required /></div>
-      <div class="form-group"><label class="form-label">Product Name *</label><input id="qsName" class="form-control" value="${escapeHtml(fName)}" required placeholder="Auto-filled or enter name" autofocus /></div>
-      <div class="grid-3">
-        <div class="form-group"><label class="form-label">Buy Price</label><input id="qsBuy" type="number" step="0.01" class="form-control" value="0" /></div>
-        <div class="form-group"><label class="form-label">Sell Price *</label><input id="qsSell" type="number" step="0.01" class="form-control" value="${fMrp}" required /></div>
-        <div class="form-group"><label class="form-label">Opening Qty</label><input id="qsStock" type="number" class="form-control" value="10" /></div>
+  `).join('');
+}
+
+function tapSuggestionAdd(productId) {
+  playScanBeep();
+  addToPosCart(productId);
+  document.getElementById('splitSearchInput').value = '';
+  document.getElementById('splitSearchDropdown').classList.add('hidden');
+  renderLiveBillList();
+}
+
+// CORE FLOW: Scan barcode -> If in shop stock, add to bill immediately!
+// If NOT in shop stock (one of the 400 items not yet added), auto-fetch Name + Image & ask ONLY Selling Price (Image 2)!
+async function onBarcodeScannedInSplitPos(rawCode) {
+  const code = String(rawCode || '').trim();
+  if (!code) return;
+
+  const existing = findProductByCode(code);
+  playScanBeep();
+
+  if (existing) {
+    // If product exists with valid price, add directly to bill stack
+    if (Number(existing.SellingPrice) > 0) {
+      addToPosCart(existing.ProductID);
+      renderLiveBillList();
+      showToast(`${existing.Name} • ${fmtMoney(existing.SellingPrice)}`, 'success');
+    } else {
+      openQuickSellingPricePopup(code, existing.Name, existing.ImageURL || '', existing.ProductID);
+    }
+    return;
+  }
+
+  // New barcode not yet in shop's 400 items -> Auto-fetch from Google/OpenFoodFacts & show Image-2 Selling Price popup!
+  isHandlingScan = true;
+  showToast('Scanning new item...', 'info');
+  const info = await lookupProductByBarcodeOnline(code);
+  openQuickSellingPricePopup(
+    code,
+    info?.name || '',
+    info?.image || '',
+    null,
+    info?.mrp || ''
+  );
+}
+
+// IMAGE 2 (`333993.jpg`) STYLE INSTANT SELLING PRICE POPUP
+function openQuickSellingPricePopup(barcode, detectedName = '', detectedImg = '', existingProductId = null, detectedPrice = '') {
+  isHandlingScan = true;
+  openModal('New Scanned Item', `
+    <div style="text-align:center;">
+      <div style="font-size:13px;font-weight:700;color:#64748b;margin-bottom:8px;">${escapeHtml(barcode)}</div>
+      <div style="width:82px;height:82px;margin:0 auto 8px;border-radius:14px;border:1px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+        ${detectedImg ? `<img src="${escapeHtml(detectedImg)}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:34px;">🛍️</span>'}
       </div>
-      <button type="submit" class="btn btn-primary btn-block">Save Product & Add to Bill</button>
+
+      ${detectedName
+        ? `<div style="font-size:16px;font-weight:800;color:#0f172a;margin-bottom:10px;">${escapeHtml(detectedName)}</div>
+           <input type="hidden" id="qpItemName" value="${escapeHtml(detectedName)}" />`
+        : `<div class="form-group" style="text-align:left;">
+             <label class="form-label">Product Name *</label>
+             <input id="qpItemName" class="form-control" placeholder="Enter product name (e.g. Kurkure 5)" required />
+           </div>`
+      }
+
+      <div style="background:#f5f3e7;border-radius:14px;padding:10px 12px;margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:700;color:#57534e;">Selling Price (₹)</div>
+        <input id="qpSellPrice" type="number" step="0.01" class="quick-price-input" value="${detectedPrice}" placeholder="0" autofocus onkeydown="if(event.key==='Enter'){event.preventDefault();confirmQuickPriceAdd('${escapeHtml(barcode)}','${escapeHtml(detectedImg)}','${existingProductId || ''}');}" />
+      </div>
+
+      <button type="button" class="btn-amber-ok" onclick="confirmQuickPriceAdd('${escapeHtml(barcode)}','${escapeHtml(detectedImg)}','${existingProductId || ''}')">OK</button>
+    </div>
+  `);
+
+  setTimeout(() => {
+    const inp = document.getElementById('qpSellPrice');
+    if (inp) inp.focus();
+  }, 120);
+}
+
+function confirmQuickPriceAdd(barcode, imageUrl, existingProductId) {
+  const nameEl = document.getElementById('qpItemName');
+  const priceEl = document.getElementById('qpSellPrice');
+  const itemName = (nameEl ? nameEl.value.trim() : '') || ('Item ' + barcode);
+  const sellPrice = Number(priceEl ? priceEl.value : 0);
+
+  if (sellPrice <= 0) {
+    showToast('Please enter Selling Price (₹)', 'error');
+    return;
+  }
+
+  if (existingProductId) {
+    const prod = state.cache.products.find(p => p.ProductID === existingProductId);
+    if (prod) {
+      prod.SellingPrice = sellPrice;
+      saveCache('products', state.cache.products);
+      enqueueBackgroundSync('updateProduct', Object.assign({}, prod, { SellingPrice: sellPrice }));
+      addToPosCart(prod.ProductID);
+    }
+  } else {
+    // Auto-save to shop catalog with default stock 100 & add immediately to bill!
+    const saved = saveProductLocalFirst({
+      Name: itemName,
+      Barcode: barcode,
+      SKU: barcode,
+      Category: 'Grocery',
+      Unit: 'pc',
+      PurchasePrice: 0,
+      SellingPrice: sellPrice,
+      MRP: sellPrice,
+      OpeningStock: 100,
+      MinStock: 5,
+      GSTRate: 0,
+      ImageURL: imageUrl || ''
+    });
+    addToPosCart(saved.ProductID);
+  }
+
+  isHandlingScan = false;
+  closeModal();
+  renderLiveBillList();
+  showToast(`Added ${itemName} (₹${sellPrice})`, 'success');
+}
+
+// LOOSE ITEM POPUP (For unbarcoded items like loose rice, dal, sugar, spices)
+function openLooseItemModal() {
+  openModal('Add Loose Grocery Item', `
+    <form onsubmit="submitLooseItem(event)">
+      <div class="form-group">
+        <label class="form-label">Item Name *</label>
+        <input id="looseName" class="form-control" placeholder="e.g. Loose Sugar / Dal / Aloo" required autofocus />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Qty / Weight</label>
+          <input id="looseQty" type="number" step="0.01" class="form-control" value="1" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total Price (₹) *</label>
+          <input id="loosePrice" type="number" step="0.01" class="form-control" required placeholder="₹" />
+        </div>
+      </div>
+      <button type="submit" class="btn-amber-ok">Add to Bill</button>
     </form>
   `);
 }
 
-async function submitQuickScannedProduct(e, brand = '', category = 'General', imageUrl = '') {
+function submitLooseItem(e) {
   e.preventDefault();
-  const res = await apiCall('saveProduct', {
-    Name: document.getElementById('qsName').value.trim(),
-    Barcode: document.getElementById('qsBarcode').value.trim(),
-    SKU: document.getElementById('qsBarcode').value.trim(),
-    Category: category || 'General',
-    Brand: brand || '',
-    Unit: 'PCS',
-    PurchasePrice: Number(document.getElementById('qsBuy').value) || 0,
-    SellingPrice: Number(document.getElementById('qsSell').value) || 0,
-    MRP: Number(document.getElementById('qsSell').value) || 0,
-    OpeningStock: Number(document.getElementById('qsStock').value) || 10,
-    MinStock: 5,
-    GSTRate: 0,
-    ImageURL: imageUrl || ''
+  const name = document.getElementById('looseName').value.trim();
+  const qty = Number(document.getElementById('looseQty').value) || 1;
+  const totalPrice = Number(document.getElementById('loosePrice').value) || 0;
+  if (!name || totalPrice <= 0) return;
+
+  state.posCart.push({
+    productId: 'LOOSE-' + Date.now(),
+    barcode: '',
+    sku: 'LOOSE',
+    name: name,
+    qty: qty,
+    price: +(totalPrice / qty).toFixed(2),
+    discount: 0,
+    gstRate: 0
   });
-  if (!res.success) { showToast(res.message, 'error'); return; }
-  state.cache.products.unshift(res.data);
-  saveCache('products', state.cache.products);
-  addToPosCart(res.data.ProductID);
+  saveCartState();
   closeModal();
-  renderPosPage();
-  showToast('Product saved & added to bill!', 'success');
+  renderLiveBillList();
 }
 
-function filterPosProducts() {
-  const q = (document.getElementById('posSearchInput')?.value || '').toLowerCase();
-  const box = document.getElementById('posProductResults');
+// RENDER LIVE STACKED BILL ROWS (IMAGE 3 & 4 STYLE)
+function renderLiveBillList() {
+  const box = document.getElementById('liveBillItemsContainer');
+  const countEl = document.getElementById('billItemCountLabel');
+  const totalEl = document.getElementById('splitGrandTotal');
+  const strikeEl = document.getElementById('splitStrikeTotal');
+
+  const rawTotal = calcCartGrandTotal();
+  const finalTotal = Math.max(0, +(rawTotal - splitExtraDiscount).toFixed(2));
+
+  if (countEl) countEl.textContent = state.posCart.length ? `(${state.posCart.length} items)` : '';
+  if (totalEl) totalEl.textContent = fmtMoney(finalTotal);
+  if (strikeEl) {
+    if (splitExtraDiscount > 0) {
+      strikeEl.textContent = fmtMoney(rawTotal);
+      strikeEl.classList.remove('hidden');
+    } else {
+      strikeEl.classList.add('hidden');
+    }
+  }
+
   if (!box) return;
-
-  const matches = state.cache.products.filter(p => {
-    const m = !q || String(p.Name).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q) || String(p.SKU).toLowerCase().includes(q);
-    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
-    return m && (!posLowStockOnly || isLow);
-  });
-
-  if (!matches.length) {
-    box.innerHTML = `<div class="card empty-state"><div>No matching items. Tap <strong>"Scan & Bill Product"</strong> above or add products in <a href="stock.html">Stock</a>.</div></div>`;
+  if (!state.posCart.length) {
+    box.innerHTML = `
+      <div style="text-align:center;padding:42px 20px;color:#64748b;">
+        <div style="font-size:32px;margin-bottom:8px;">📷</div>
+        <div style="font-size:14px;font-weight:700;color:#1e293b;">Point camera at any product barcode</div>
+        <div style="font-size:12px;margin-top:4px;">Items will appear here one by one automatically</div>
+      </div>
+    `;
     return;
   }
 
-  box.innerHTML = matches.map(p => {
-    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
-    const inCart = state.posCart.find(c => c.productId === p.ProductID);
+  box.innerHTML = state.posCart.map((it, idx) => {
+    const prod = state.cache.products.find(p => p.ProductID === it.productId);
+    const imgUrl = prod?.ImageURL || '';
+    const lineTotal = +(it.qty * it.price).toFixed(2);
     return `
-      <div class="prod-grid-card" onclick="tapAddPosItem('${p.ProductID}')">
-        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
-          <div class="prod-thumb">${p.ImageURL ? `<img src="${escapeHtml(p.ImageURL)}" alt="" />` : '🛍️'}</div>
-          <div style="min-width:0;">
-            <div class="list-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
-            <div class="list-sub" style="color:${isLow ? 'var(--danger)' : 'var(--muted)'};">${p.CurrentStock} ${escapeHtml(p.Unit)} ${p.Barcode ? '• #' + escapeHtml(p.Barcode) : ''}</div>
-          </div>
+      <div class="bill-row">
+        <div class="bill-row-img">
+          ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="" onerror="this.parentElement.textContent='🛍️'" />` : '🛍️'}
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <strong style="font-size:15px;">${fmtMoney(p.SellingPrice)}</strong>
-          <span class="badge ${inCart ? 'badge-success' : 'badge-warning'}">${inCart ? 'In Bill: ' + inCart.qty : '+ Add'}</span>
-        </div>
+        <div class="bill-row-name">${escapeHtml(it.name)}</div>
+        <div class="bill-row-qty" onclick="openEditBillRowModal(${idx})">${it.qty} pc</div>
+        <div class="bill-row-price">${fmtMoney(lineTotal)}</div>
+        <button class="bill-row-act" title="Edit Qty/Price" onclick="openEditBillRowModal(${idx})">✏️</button>
+        <button class="bill-row-act" title="Remove" onclick="removeSplitCartRow(${idx})">🗑️</button>
       </div>
     `;
   }).join('');
 }
 
-function tapAddPosItem(productId) {
-  addToPosCart(productId);
-  playScanBeep();
-  renderPosPage();
-}
-
-function renderPosCart() {
-  const list = document.getElementById('posCartList');
-  if (!list) return;
-  if (!state.posCart.length) {
-    list.innerHTML = `<div class="empty-state">Cart is empty. Scan or tap items to add.</div>`;
-    recalcPosTotals();
-    return;
-  }
-  list.innerHTML = state.posCart.map((it, idx) => `
-    <div style="border-bottom:1px solid var(--border);padding:9px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <div style="flex:1;">
-        <div style="font-size:13px;font-weight:700;">${escapeHtml(it.name)}</div>
-        <div style="font-size:11px;color:var(--muted);">₹${it.price} + GST ${it.gstRate}% = <strong>${fmtMoney(it.qty * it.price)}</strong></div>
+function openEditBillRowModal(idx) {
+  const it = state.posCart[idx];
+  if (!it) return;
+  openModal(`Edit: ${it.name}`, `
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Quantity (pc)</label>
+        <input id="editRowQty" type="number" step="0.01" class="form-control" value="${it.qty}" />
       </div>
-      <div style="display:flex;align-items:center;gap:4px;">
-        <button class="btn btn-sm btn-outline" onclick="changePosQty(${idx}, -1)">-</button>
-        <strong style="min-width:24px;text-align:center;font-size:13px;">${it.qty}</strong>
-        <button class="btn btn-sm btn-outline" onclick="changePosQty(${idx}, 1)">+</button>
-        <button class="btn btn-sm btn-danger" onclick="removePosItem(${idx})">✕</button>
+      <div class="form-group">
+        <label class="form-label">Unit Price (₹)</label>
+        <input id="editRowPrice" type="number" step="0.01" class="form-control" value="${it.price}" />
       </div>
     </div>
-  `).join('');
-  recalcPosTotals();
+    <button class="btn-amber-ok" onclick="saveEditBillRow(${idx})">Update Item</button>
+  `);
 }
 
-function changePosQty(idx, delta) {
-  state.posCart[idx].qty += delta;
-  if (state.posCart[idx].qty <= 0) state.posCart.splice(idx, 1);
+function saveEditBillRow(idx) {
+  const q = Number(document.getElementById('editRowQty').value) || 0;
+  const p = Number(document.getElementById('editRowPrice').value) || 0;
+  if (q <= 0) {
+    state.posCart.splice(idx, 1);
+  } else {
+    state.posCart[idx].qty = q;
+    state.posCart[idx].price = p;
+  }
   saveCartState();
-  renderPosPage();
+  closeModal();
+  renderLiveBillList();
 }
 
-function removePosItem(idx) {
+function removeSplitCartRow(idx) {
   state.posCart.splice(idx, 1);
   saveCartState();
-  renderPosPage();
+  renderLiveBillList();
 }
 
-function recalcPosTotals() {
-  let sub = 0, tax = 0;
-  state.posCart.forEach(it => {
-    const lineBase = it.qty * it.price;
-    sub += lineBase;
-    tax += lineBase * (it.gstRate / 100);
-  });
-  const disc = Number(document.getElementById('posExtraDiscount')?.value || 0);
-  const grand = Math.max(0, +(sub - disc + tax).toFixed(2));
-  const mode = document.getElementById('posPayMode')?.value || 'Cash';
-  const paidEl = document.getElementById('posPaidAmount');
-  if (paidEl && mode !== 'Partial') paidEl.value = mode === 'Credit' ? 0 : grand;
+function openDiscountEditModal() {
+  openModal('Bill Discount (₹)', `
+    <div class="form-group">
+      <label class="form-label">Discount Amount (₹)</label>
+      <input id="billDiscInput" type="number" step="0.01" class="form-control" value="${splitExtraDiscount}" />
+    </div>
+    <button class="btn-amber-ok" onclick="splitExtraDiscount=Number(document.getElementById('billDiscInput').value)||0;closeModal();renderLiveBillList();">Apply Discount</button>
+  `);
+}
 
-  const sumBox = document.getElementById('posTotalsSummary');
-  if (sumBox) {
-    sumBox.innerHTML = `
-      <div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><strong>${fmtMoney(sub)}</strong></div>
-      <div style="display:flex;justify-content:space-between;"><span>Tax (GST):</span><strong>${fmtMoney(tax)}</strong></div>
-      <div style="display:flex;justify-content:space-between;"><span>Discount:</span><strong>-${fmtMoney(disc)}</strong></div>
-      <div style="display:flex;justify-content:space-between;font-size:16px;color:var(--primary);margin-top:6px;border-top:1px dashed #c7d2fe;padding-top:6px;">
-        <strong>Grand Total:</strong><strong>${fmtMoney(grand)}</strong>
-      </div>
-    `;
+function openUdhaarCheckoutModal() {
+  if (!state.posCart.length) {
+    showToast('Scan at least one item first!', 'error');
+    return;
   }
+  openModal('Udhaar (Credit) Customer', `
+    <div class="form-group">
+      <label class="form-label">Select Customer</label>
+      <select id="udhaarCustSel" class="form-control" onchange="document.getElementById('udhaarNewCustFields').classList.toggle('hidden', this.value !== 'NEW')">
+        <option value="NEW">+ New Customer</option>
+        ${state.cache.customers.map(c => `<option value="${c.CustomerID}">${escapeHtml(c.Name)} (${escapeHtml(c.Mobile)})</option>`).join('')}
+      </select>
+    </div>
+    <div id="udhaarNewCustFields">
+      <div class="form-group"><label class="form-label">Customer Name *</label><input id="udhaarCustName" class="form-control" placeholder="Customer Name" /></div>
+      <div class="form-group"><label class="form-label">Mobile Number *</label><input id="udhaarCustMob" class="form-control" type="tel" placeholder="10-digit mobile" /></div>
+    </div>
+    <button class="btn-amber-ok" onclick="confirmUdhaarSale()">Save Udhaar Bill</button>
+  `);
 }
 
-async function submitPosSale(autoThermalPrint = false) {
-  if (!state.posCart.length) { showToast('Add at least one item to bill.', 'error'); return; }
-  const custSelect = document.getElementById('posCustomerSelect').value;
-  let customerId = custSelect, customerName = 'Walk-in Customer', customerMobile = '', createNewCustomer = false;
-
-  if (custSelect === 'NEW') {
-    customerName = document.getElementById('posNewCustName').value.trim();
-    customerMobile = document.getElementById('posNewCustMobile').value.trim();
-    if (!customerName || !customerMobile) { showToast('Enter new customer name and mobile.', 'error'); return; }
+function confirmUdhaarSale() {
+  const sel = document.getElementById('udhaarCustSel').value;
+  let customerId = sel, customerName = 'Customer', customerMobile = '', createNewCustomer = false;
+  if (sel === 'NEW') {
+    customerName = document.getElementById('udhaarCustName').value.trim();
+    customerMobile = document.getElementById('udhaarCustMob').value.trim();
+    if (!customerName || !customerMobile) {
+      showToast('Enter customer name & mobile for Udhaar', 'error');
+      return;
+    }
     createNewCustomer = true;
-  } else if (custSelect !== 'WALK-IN') {
-    const c = state.cache.customers.find(x => x.CustomerID === custSelect);
+  } else {
+    const c = state.cache.customers.find(x => x.CustomerID === sel);
     if (c) { customerName = c.Name; customerMobile = c.Mobile; }
   }
+  closeModal();
+  checkoutSplitSale('Credit', { customerId, customerName, customerMobile, createNewCustomer });
+}
 
-  const res = await apiCall('createSale', {
-    customerId, customerName, customerMobile, createNewCustomer,
+function checkoutSplitSale(payMode, custInfo = null) {
+  if (!state.posCart.length) {
+    showToast('Scan at least one item first!', 'error');
+    return;
+  }
+  const rawTotal = calcCartGrandTotal();
+  const finalTotal = Math.max(0, +(rawTotal - splitExtraDiscount).toFixed(2));
+
+  const created = createSaleLocalFirst({
+    customerId: custInfo ? custInfo.customerId : 'WALK-IN',
+    customerName: custInfo ? custInfo.customerName : 'Walk-in Customer',
+    customerMobile: custInfo ? custInfo.customerMobile : '',
+    createNewCustomer: custInfo ? custInfo.createNewCustomer : false,
     items: state.posCart,
-    discountTotal: Number(document.getElementById('posExtraDiscount').value) || 0,
-    couponCode: document.getElementById('posCouponCode').value.trim(),
-    paymentMode: document.getElementById('posPayMode').value,
-    paidAmount: Number(document.getElementById('posPaidAmount').value) || 0
+    discountTotal: splitExtraDiscount,
+    paymentMode: payMode,
+    paidAmount: payMode === 'Credit' ? 0 : finalTotal
   });
-  if (!res.success) { showToast(res.message || 'Failed to save sale', 'error'); return; }
 
   state.posCart = [];
+  splitExtraDiscount = 0;
   saveCartState();
-  posViewTab = 'ITEMS';
-  showToast('Sale saved successfully!', 'success');
-  showInvoiceSuccessModal(res.data.sale, res.data.items, res.data.templateId);
-  if (autoThermalPrint) triggerDirectThermalPrint(res.data.sale, res.data.items, '80mm');
+  renderLiveBillList();
+  showToast(`${payMode} Bill Saved! Stock updated.`, 'success');
+
+  if (payMode === 'UPI') {
+    showInvoiceSuccessModal(created.sale, created.items, 'TPL-02');
+  } else if (payMode === 'Cash') {
+    triggerDirectThermalPrint(created.sale, created.items, '80mm');
+  }
   trackBillAndCheckDonationPopup();
-  renderPosPage();
 }
+
+// Ensure modal close resets scan lock
+const _baseCloseModal = closeModal;
+closeModal = function() {
+  isHandlingScan = false;
+  const mb = document.getElementById('modalBackdrop');
+  if (mb) mb.classList.add('hidden');
+};
+
+// Keep live camera scanner continuously running on Billing page
+setInterval(() => {
+  const videoEl = document.querySelector('#livePosCamera video');
+  if (!videoEl || videoEl.paused || videoEl.readyState === 0) {
+    _cameraRunning = false;
+    startContinuousSplitCamera();
+  }
+}, 4000);
+
 </script>
 </body>
 </html>
