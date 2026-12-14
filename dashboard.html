@@ -3,17 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>ShopDeshk — Home Dashboard</title>
+<title>ShopDeshk — Home POS & Quick Scan</title>
 <link rel="stylesheet" href="styles.css" />
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 <div id="toastWrap" class="toast-wrap"></div>
-<div id="loader" class="loader-overlay hidden">
-  <div class="spinner"></div>
-  <div style="font-size:13px;font-weight:700;color:#1e1b4b;">Loading Dashboard...</div>
-</div>
 
 <div class="app-shell">
   <header class="topbar">
@@ -21,20 +17,21 @@
       <a href="dashboard.html" class="topbar-logo">SD</a>
       <div>
         <div id="hdrShopName" class="topbar-shop">ShopDeshk</div>
-        <div class="topbar-branch"><span class="live-dot"></span> <span id="hdrBranchName">Main Branch</span></div>
+        <div class="topbar-branch">
+          <span id="hdrBranchName">Main Branch</span>
+          <span id="syncStatusPill" style="margin-left:6px;padding:1px 7px;border-radius:99px;font-size:10px;font-weight:700;background:rgba(255,255,255,0.16);color:#a7f3d0;">● Synced</span>
+        </div>
       </div>
     </div>
     <div class="topbar-actions">
-      <a class="icon-btn" title="Notifications" href="more.html?mod=notifications">
-        🔔 <span id="notifBadge" class="notif-dot hidden">0</span>
+      <a class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;padding:6px 10px;font-size:11px;" href="more.html?mod=sales">
+        🛍️ Orders: <span id="hdrOrdersCount">0</span>
       </a>
-      <button class="icon-btn" title="Account" onclick="openProfileModal()">👤</button>
+      <button class="icon-btn" title="Donate for Coffee" onclick="openCoffeeDonationModal(false)">☕</button>
     </div>
   </header>
 
-  <main id="mainContainer" class="main-content">
-    <div class="empty-state">Loading FinFlow dashboard...</div>
-  </main>
+  <main id="mainContainer" class="main-content"></main>
 
   <nav class="bottom-nav">
     <a class="nav-item active" data-tab="dashboard" href="dashboard.html"><span class="nav-ico">🏠</span><span>Home</span></a>
@@ -58,387 +55,328 @@
 
 <script src="app.js"></script>
 <script>
+let homeTab = 'ITEMS'; // 'ITEMS' or 'BILL'
+let homeLowStockOnly = false;
+
 window.addEventListener('DOMContentLoaded', () => {
-  if (!initAppShell('dashboard')) return;
-  loadDashboard();
+  if (!initAppShell('dashboard', () => renderCleanHome())) return;
+  renderCleanHome();
 });
 
-async function loadDashboard() {
-  if (!state.cache.products.length) {
-    apiCall('getProducts', {}, true).then(pRes => {
-      if (pRes.success) saveCache('products', pRes.data);
-    });
-  }
+function renderCleanHome() {
+  const ordersEl = document.getElementById('hdrOrdersCount');
+  if (ordersEl) ordersEl.textContent = state.cache.sales.length;
 
-  const res = await apiCall('getDashboard', { branchId: state.branch ? state.branch.BranchID : 'ALL' });
-  const container = document.getElementById('mainContainer');
-  if (!res.success) {
-    container.innerHTML = `<div class="card">${escapeHtml(res.message)}</div>`;
-    return;
-  }
+  const lowCount = state.cache.products.filter(p => (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0)).length;
+  const cartQty = state.posCart.reduce((a, b) => a + b.qty, 0);
 
-  const m = res.data.metrics;
-  const unread = res.data.unreadNotifications || 0;
-  const badge = document.getElementById('notifBadge');
-  badge.textContent = unread;
-  badge.classList.toggle('hidden', unread === 0);
-
-  const last7 = res.data.charts.last7Days || [];
-  const max7 = Math.max(1, ...last7.map(d => d.sales));
-  const monthly = res.data.charts.monthly || [];
-
-  container.innerHTML = `
-    <!-- HOME EXPRESS BARCODE SCANNER & QUICK BILL WIDGET -->
-    <div class="home-quick-pos">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <strong style="font-size:14px;color:var(--text);">⚡ Express Scan & Quick Bill</strong>
-        <span class="badge badge-info" id="homeCartCountBadge">${state.posCart.reduce((a,b)=>a+b.qty,0)} items</span>
-      </div>
-      <div style="display:flex;gap:6px;">
-        <input id="homeQuickScanInput" class="form-control" style="padding:10px 12px;font-size:13px;" placeholder="Scan barcode or type product name..." oninput="filterHomeQuickSearch()" onkeydown="handleHomeBarcodeEnter(event)" />
-        <button class="btn btn-sm btn-outline" style="padding:0 12px;font-size:18px;" onclick="startHomeCameraScan()">📷</button>
-      </div>
-      <div id="homeQuickSuggestions" style="display:flex;gap:6px;overflow-x:auto;margin-top:6px;"></div>
-
-      <div class="home-scan-grid">
-        <button class="btn-express-scan" onclick="startHomeCameraScan()"><span>📷</span> <span>Quick Scan Item</span></button>
-        <button class="btn-express-bill" id="homeQuickBillBtn" onclick="openExpressQuickBillModal()"><span>🧾</span> <span>Quick Bill (${fmtMoney(calcCartGrandTotal())})</span></button>
+  document.getElementById('mainContainer').innerHTML = `
+    <!-- Clean Vittakosh-Inspired Scan & Bill Box -->
+    <div class="scan-hero-box">
+      <div class="scan-tabs-row">
+        <button id="hTabItems" class="scan-tab ${homeTab === 'ITEMS' ? 'active' : ''}" onclick="switchHomeTab('ITEMS')">
+          Shop items: ${state.cache.products.length}
+        </button>
+        <button id="hTabBill" class="scan-tab ${homeTab === 'BILL' ? 'active' : ''}" onclick="switchHomeTab('BILL')">
+          Quick Bill <span class="badge badge-warning" id="homeCartBadge">${cartQty}</span>
+        </button>
       </div>
 
-      <div id="homeMiniCartBox" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border);" class="${state.posCart.length ? '' : 'hidden'}"></div>
+      <div class="scan-search-row">
+        <input id="homeSearchInput" class="form-control" style="margin:0;" placeholder="Search barcode or item name..." oninput="renderHomeProductList()" onkeydown="handleHomeScanEnter(event)" />
+        <button class="scan-icon-btn" title="Camera Scan to Bill" onclick="startHomeScan('BILL')">📷</button>
+        <button class="scan-icon-btn" title="Scan & Add New Product" onclick="startHomeScan('STOCK')">📦</button>
+      </div>
+
+      <button class="btn-scan-cta" onclick="startHomeScan('BILL')">
+        <span>📷</span> <span>Scan & Quick Bill (${fmtMoney(calcCartGrandTotal())})</span>
+      </button>
     </div>
 
-    <!-- FinFlow Hero Card -->
-    <div class="finflow-hero-card">
-      <div class="hero-eyebrow">Net Cash in Hand & Liquidity</div>
-      <div class="hero-amount">${fmtMoney(m.cashInHand)}</div>
-      <div class="hero-pills">
-        <div><div class="hero-pill-lbl">Today Sales</div><div class="hero-pill-val" style="color:#6ee7b7;">+${fmtMoney(m.todaySales)}</div></div>
-        <div><div class="hero-pill-lbl">Today Profit</div><div class="hero-pill-val" style="color:#fde68a;">${fmtMoney(m.todayProfit)}</div></div>
-        <div><div class="hero-pill-lbl">Today Expense</div><div class="hero-pill-val" style="color:#fca5a5;">-${fmtMoney(m.todayExpense)}</div></div>
-      </div>
-    </div>
+    <!-- TAB 1: SHOP ITEMS WITH AUTO-HOSTED PRODUCT IMAGES -->
+    <div id="homeItemsPane" class="${homeTab === 'ITEMS' ? '' : 'hidden'}">
+      <div id="homeProductList"></div>
 
-    <!-- KPI Grid -->
-    <div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Today's Purchase</span><span class="kpi-icon-pill" style="background:#eef2ff;color:#4f46e5;">📥</span></div><div class="kpi-val">${fmtMoney(m.todayPurchase)}</div></div>
-      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Customer Due</span><span class="kpi-icon-pill" style="background:#fef3c7;color:#d97706;">📒</span></div><div class="kpi-val" style="color:var(--warning);">${fmtMoney(m.customerDue)}</div></div>
-      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Supplier Due</span><span class="kpi-icon-pill" style="background:#fee2e2;color:#dc2626;">🏭</span></div><div class="kpi-val" style="color:var(--danger);">${fmtMoney(m.supplierDue)}</div></div>
-      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Stock Valuation</span><span class="kpi-icon-pill" style="background:#d1fae5;color:#059669;">📦</span></div><div class="kpi-val">${fmtMoney(m.stockValue)}</div></div>
-    </div>
-
-    <!-- Quick Navigation -->
-    <div class="section-title" style="font-size:14px;margin-bottom:10px;">Quick Actions</div>
-    <div class="qa-grid">
-      <div class="qa-btn" onclick="openExpressQuickBillModal()"><div class="qa-icon">⚡</div><div class="qa-text">Quick Bill</div></div>
-      <a class="qa-btn" href="billing.html"><div class="qa-icon">🧾</div><div class="qa-text">Full POS</div></a>
-      <a class="qa-btn" href="more.html?mod=purchases"><div class="qa-icon">📥</div><div class="qa-text">Purchase</div></a>
-      <a class="qa-btn" href="more.html?mod=customers"><div class="qa-icon">👥</div><div class="qa-text">Customer</div></a>
-      <a class="qa-btn" href="khata.html"><div class="qa-icon">💰</div><div class="qa-text">Payment</div></a>
-      <a class="qa-btn" href="more.html?mod=expenses"><div class="qa-icon">💸</div><div class="qa-text">Expense</div></a>
-      <a class="qa-btn" href="stock.html"><div class="qa-icon">📦</div><div class="qa-text">Stock</div></a>
-      <a class="qa-btn" href="more.html?mod=reports"><div class="qa-icon">📊</div><div class="qa-text">Reports</div></a>
-    </div>
-
-    <!-- 7-Day Revenue Chart -->
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:14px;">7-Day Revenue Cashflow</strong>
-        <span class="badge badge-info">Last 7 Days</span>
-      </div>
-      <div class="chart-bars">
-        ${last7.map(d => `
-          <div class="bar-col">
-            <div style="font-size:9px;font-weight:700;color:var(--muted);margin-bottom:3px;">${d.sales > 0 ? Math.round(d.sales) : ''}</div>
-            <div class="bar-fill" style="height:${Math.round((d.sales / max7) * 90)}%;"></div>
-            <div class="bar-lbl">${escapeHtml(d.date)}</div>
+      ${cartQty > 0 ? `
+        <div class="card" style="background:var(--grad-hero);color:#fff;display:flex;justify-content:space-between;align-items:center;cursor:pointer;margin-top:8px;" onclick="switchHomeTab('BILL')">
+          <div>
+            <div style="font-size:11px;opacity:0.85;">${cartQty} items ready for billing</div>
+            <strong style="font-size:16px;">Checkout & Thermal Print (${fmtMoney(calcCartGrandTotal())}) →</strong>
           </div>
-        `).join('')}
+          <span class="badge" style="background:#fff;color:var(--primary);font-size:13px;">Bill Now</span>
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- TAB 2: INSTANT QUICK BILL CART -->
+    <div id="homeBillPane" class="${homeTab === 'BILL' ? '' : 'hidden'}">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="font-size:14px;">Quick Bill Cart (${state.posCart.length})</strong>
+          <button class="btn btn-sm btn-outline" onclick="startHomeScan('BILL')">+ Scan Item</button>
+        </div>
+        <div id="homeCartList"></div>
+
+        <div style="border-top:1px solid var(--border);padding-top:10px;margin-top:10px;">
+          <div class="grid-2">
+            <div class="form-group"><label class="form-label">Customer Name</label><input id="hqCustName" class="form-control" value="Walk-in Customer" /></div>
+            <div class="form-group"><label class="form-label">Mobile (WhatsApp)</label><input id="hqCustMob" class="form-control" type="tel" placeholder="Optional mobile" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Payment Mode</label>
+              <select id="hqPayMode" class="form-control">
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="Card">Card</option>
+                <option value="Credit">Credit (Udhaar)</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label">Grand Total</label><input class="form-control" style="font-weight:800;color:var(--primary);" value="${fmtMoney(calcCartGrandTotal())}" readonly /></div>
+          </div>
+          <div class="grid-2">
+            <button class="btn btn-outline" onclick="submitHomeQuickBill(false)">Save & Show QR</button>
+            <button class="btn btn-primary" onclick="submitHomeQuickBill(true)">🖨️ Save & Thermal Print</button>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Monthly P&L -->
-    <div class="card">
-      <strong style="font-size:14px;display:block;margin-bottom:8px;">Monthly P&L Cashflow Statement</strong>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Month</th><th>Sales</th><th>Expense</th><th>Net Profit</th></tr></thead>
-          <tbody>
-            ${monthly.map(r => `
-              <tr>
-                <td><strong>${escapeHtml(r.month)}</strong></td>
-                <td>${fmtMoney(r.sales)}</td>
-                <td style="color:var(--danger);">${fmtMoney(r.expense)}</td>
-                <td style="color:${r.profit >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:800;">${fmtMoney(r.profit)}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- ALL FREE FEATURES INCLUDED IN SHOPDESHK -->
-    <div class="features-showcase-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:15px;color:var(--text);">🎁 All Features Included Free</strong>
-        <span class="badge badge-success">100% Free Plan</span>
-      </div>
-      <div style="font-size:12px;color:var(--muted);margin-top:3px;">Everything you need to run your shop digitally — zero hidden charges:</div>
-      <div class="feat-grid">
-        <div class="feat-pill-item"><span class="feat-check">✓</span> Camera Barcode POS</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> 58mm / 80mm Thermal Print</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> Custom UPI QR on Bills</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> 10 GST Invoice Templates</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> Customer & Supplier Khata</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> WhatsApp Bill & Reminders</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> Live Stock & Low Alerts</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> Cash Book & Expenses</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> Staff, Attendance & Salary</div>
-        <div class="feat-pill-item"><span class="feat-check">✓</span> Multi-Branch & CSV Reports</div>
-      </div>
-    </div>
-
-    <!-- DONATE FOR COFFEE FOOTER BANNER WITH UPI QR -->
-    <div class="coffee-footer-banner">
+    <!-- Compact Donate for Coffee Bar -->
+    <div class="coffee-footer-banner" style="padding:12px 14px;margin-top:14px;">
       <div style="flex:1;">
-        <div style="font-size:15px;font-weight:800;margin-bottom:4px;">☕ Donate for Coffee</div>
-        <div style="font-size:12px;opacity:0.9;line-height:1.4;margin-bottom:8px;">
-          ShopDeshk is built free for local shopkeepers. Scan the QR or tap below to buy us a coffee!
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="btn btn-sm" style="background:#fff;color:#78350f;" onclick="openCoffeeDonationModal(false)">☕ Support ₹49 / ₹99</button>
-          <a class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;" href="upi://pay?pa=mobileandmoreshop@ibl&pn=ShopDeshk%20Coffee&cu=INR">Pay via UPI App</a>
-        </div>
+        <div style="font-size:14px;font-weight:800;">☕ Donate for Coffee</div>
+        <div style="font-size:11px;opacity:0.9;margin-top:2px;">Keep ShopDeshk free for local shops</div>
       </div>
-      <div class="coffee-qr-mini" onclick="openCoffeeDonationModal(false)" title="Tap to enlarge Coffee QR">
-        <div id="homeCoffeeQrBox" style="width:74px;height:74px;"></div>
-      </div>
+      <button class="btn btn-sm" style="background:#fff;color:#78350f;" onclick="openCoffeeDonationModal(false)">Donate ☕</button>
     </div>
+
+    ${lowCount > 0 ? `<button class="low-stock-pill" onclick="toggleHomeLowStock()">📉 Low stock (${lowCount})</button>` : ''}
   `;
 
-  renderHomeMiniCart();
-  setTimeout(() => {
-    renderUpiQrCode('homeCoffeeQrBox', 'mobileandmoreshop@ibl', 'ShopDeshk Coffee Support', 0, 'Support ShopDeshk Coffee', 74);
-  }, 80);
+  renderHomeProductList();
+  renderHomeCartList();
 }
 
-function handleHomeBarcodeEnter(e) {
+function switchHomeTab(tab) {
+  homeTab = tab;
+  document.getElementById('hTabItems')?.classList.toggle('active', tab === 'ITEMS');
+  document.getElementById('hTabBill')?.classList.toggle('active', tab === 'BILL');
+  document.getElementById('homeItemsPane')?.classList.toggle('hidden', tab !== 'ITEMS');
+  document.getElementById('homeBillPane')?.classList.toggle('hidden', tab !== 'BILL');
+}
+
+function toggleHomeLowStock() {
+  homeLowStockOnly = !homeLowStockOnly;
+  showToast(homeLowStockOnly ? 'Showing low stock items' : 'Showing all items', 'info');
+  renderHomeProductList();
+}
+
+function handleHomeScanEnter(e) {
   if (e.key === 'Enter') {
     e.preventDefault();
     const code = e.target.value.trim();
     if (!code) return;
-    handleScannedCodeOnHome(code);
+    processHomeBarcode(code, 'BILL');
     e.target.value = '';
-    document.getElementById('homeQuickSuggestions').innerHTML = '';
   }
 }
 
-function filterHomeQuickSearch() {
-  const q = (document.getElementById('homeQuickScanInput')?.value || '').trim().toLowerCase();
-  const box = document.getElementById('homeQuickSuggestions');
-  if (!box) return;
-  if (!q) { box.innerHTML = ''; return; }
-
-  const matches = state.cache.products.filter(p =>
-    String(p.Name).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q)
-  ).slice(0, 8);
-
-  box.innerHTML = matches.map(p => `
-    <div onclick="quickAddFromHome('${p.ProductID}')" style="min-width:125px;background:var(--primary-soft);border:1px solid #c7d2fe;border-radius:10px;padding:7px 9px;cursor:pointer;">
-      <div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
-      <div style="font-size:12px;font-weight:800;color:var(--primary);">${fmtMoney(p.SellingPrice)}</div>
-    </div>
-  `).join('');
-}
-
-function quickAddFromHome(productId) {
-  addToPosCart(productId);
-  playScanBeep();
-  const inp = document.getElementById('homeQuickScanInput');
-  if (inp) inp.value = '';
-  const box = document.getElementById('homeQuickSuggestions');
-  if (box) box.innerHTML = '';
-  renderHomeMiniCart();
-}
-
-function startHomeCameraScan() {
+function startHomeScan(mode) {
   openCameraBarcodeScanner((code) => {
-    handleScannedCodeOnHome(code);
-  }, '📷 Quick Scan Item to Bill');
+    processHomeBarcode(code, mode);
+    if (mode === 'STOCK') closeModal();
+  }, mode === 'STOCK' ? '📷 Scan & Stock Product' : '📷 Scan Product to Bill');
 }
 
-async function handleScannedCodeOnHome(code) {
-  const q = String(code).trim().toLowerCase();
-  const exact = state.cache.products.find(p => String(p.Barcode).trim().toLowerCase() === q || String(p.SKU).trim().toLowerCase() === q);
-  if (exact) {
-    playScanBeep();
-    addToPosCart(exact.ProductID);
-    renderHomeMiniCart();
-    showToast(`Added: ${exact.Name} (${fmtMoney(exact.SellingPrice)})`, 'success');
+async function processHomeBarcode(rawCode, mode) {
+  const existing = findProductByCode(rawCode);
+  playScanBeep();
+
+  if (existing) {
+    if (mode === 'STOCK') {
+      window.location.href = `stock.html?barcode=${encodeURIComponent(rawCode)}`;
+      return;
+    }
+    addToPosCart(existing.ProductID);
+    renderCleanHome();
+    showToast(`Added: ${existing.Name} (${fmtMoney(existing.SellingPrice)})`, 'success');
   } else {
     closeModal();
-    setLoading(true);
-    const info = await lookupProductByBarcodeOnline(code);
-    setLoading(false);
-    openHomeQuickAddProductModal(code, info);
+    showToast('Fetching product details & image...', 'info');
+    const info = await lookupProductByBarcodeOnline(rawCode);
+    openHomeAutoAddModal(rawCode, info);
   }
 }
 
-function openHomeQuickAddProductModal(barcode, fetchedInfo = null) {
-  const fName = fetchedInfo?.name || '';
-  const fBrand = fetchedInfo?.brand || '';
-  const fCat = fetchedInfo?.category || 'General';
-  const fImg = fetchedInfo?.image || '';
-  const fMrp = fetchedInfo?.mrp || '';
+function openHomeAutoAddModal(barcode, info = null) {
+  const fName = info?.name || '';
+  const fBrand = info?.brand || '';
+  const fCat = info?.category || 'General';
+  const fImg = info?.image || '';
+  const fMrp = info?.mrp || '';
 
-  openModal('New Product Detected via Scan', `
+  openModal('New Scanned Product (Auto-Hosted)', `
     <div style="background:var(--primary-soft);padding:8px 10px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-      <span>${fetchedInfo?.found ? '✅ Auto-filled via ' + escapeHtml(fetchedInfo.source) : '🔍 Barcode: ' + escapeHtml(barcode)}</span>
-      <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(barcode)}')">🌐 Google Lookup</button>
+      <span>${info?.found ? '✅ Auto-filled via ' + escapeHtml(info.source) : '🔍 Barcode: ' + escapeHtml(barcode)}</span>
+      <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(barcode)}')">🌐 Google</button>
     </div>
-    <form onsubmit="submitHomeQuickNewProd(event, '${escapeHtml(fBrand)}', '${escapeHtml(fCat)}', '${escapeHtml(fImg)}')">
-      <div class="form-group"><label class="form-label">Barcode *</label><input id="hqBarcode" class="form-control" value="${escapeHtml(barcode)}" required /></div>
-      <div class="form-group"><label class="form-label">Product Name *</label><input id="hqName" class="form-control" value="${escapeHtml(fName)}" required autofocus /></div>
+    ${fImg ? `<div style="text-align:center;margin-bottom:10px;"><img src="${escapeHtml(fImg)}" style="height:68px;border-radius:10px;border:1px solid #e2e8f0;padding:4px;background:#fff;" alt="Product" /></div>` : ''}
+    <form onsubmit="saveHomeAutoProduct(event, '${escapeHtml(fBrand)}', '${escapeHtml(fCat)}', '${escapeHtml(fImg)}')">
+      <div class="form-group"><label class="form-label">Barcode *</label><input id="haBarcode" class="form-control" value="${escapeHtml(barcode)}" required /></div>
+      <div class="form-group"><label class="form-label">Product Name *</label><input id="haName" class="form-control" value="${escapeHtml(fName)}" required autofocus /></div>
       <div class="grid-3">
-        <div class="form-group"><label class="form-label">Buy Price</label><input id="hqBuy" type="number" step="0.01" class="form-control" value="0" /></div>
-        <div class="form-group"><label class="form-label">Sell Price *</label><input id="hqSell" type="number" step="0.01" class="form-control" value="${fMrp}" required /></div>
-        <div class="form-group"><label class="form-label">Stock Qty</label><input id="hqStock" type="number" class="form-control" value="10" /></div>
+        <div class="form-group"><label class="form-label">Buy Price</label><input id="haBuy" type="number" step="0.01" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Sell Price *</label><input id="haSell" type="number" step="0.01" class="form-control" value="${fMrp}" required /></div>
+        <div class="form-group"><label class="form-label">Stock Qty</label><input id="haStock" type="number" class="form-control" value="10" /></div>
       </div>
-      <button type="submit" class="btn btn-primary btn-block">Save & Add to Quick Bill</button>
+      <button type="submit" class="btn btn-primary btn-block">Save Product & Add to Bill</button>
     </form>
   `);
 }
 
-async function submitHomeQuickNewProd(e, brand, category, imageUrl) {
+function saveHomeAutoProduct(e, brand, category, imageUrl) {
   e.preventDefault();
-  const res = await apiCall('saveProduct', {
-    Name: document.getElementById('hqName').value.trim(),
-    Barcode: document.getElementById('hqBarcode').value.trim(),
-    SKU: document.getElementById('hqBarcode').value.trim(),
+  const savedProd = saveProductLocalFirst({
+    Name: document.getElementById('haName').value.trim(),
+    Barcode: document.getElementById('haBarcode').value.trim(),
+    SKU: document.getElementById('haBarcode').value.trim(),
     Category: category || 'General',
     Brand: brand || '',
     Unit: 'PCS',
-    PurchasePrice: Number(document.getElementById('hqBuy').value) || 0,
-    SellingPrice: Number(document.getElementById('hqSell').value) || 0,
-    MRP: Number(document.getElementById('hqSell').value) || 0,
-    OpeningStock: Number(document.getElementById('hqStock').value) || 10,
+    PurchasePrice: Number(document.getElementById('haBuy').value) || 0,
+    SellingPrice: Number(document.getElementById('haSell').value) || 0,
+    MRP: Number(document.getElementById('haSell').value) || 0,
+    OpeningStock: Number(document.getElementById('haStock').value) || 10,
     MinStock: 5,
     GSTRate: 0,
     ImageURL: imageUrl || ''
   });
-  if (!res.success) { showToast(res.message, 'error'); return; }
-  state.cache.products.unshift(res.data);
-  saveCache('products', state.cache.products);
-  addToPosCart(res.data.ProductID);
+  addToPosCart(savedProd.ProductID);
   closeModal();
-  renderHomeMiniCart();
-  showToast('Product saved & added to bill!', 'success');
+  renderCleanHome();
+  showToast('Saved locally & syncing to Google Sheets!', 'success');
 }
 
-function updateHomeCartQty(idx, delta) {
+function renderHomeProductList() {
+  const q = (document.getElementById('homeSearchInput')?.value || '').toLowerCase();
+  const box = document.getElementById('homeProductList');
+  if (!box) return;
+
+  const items = state.cache.products.filter(p => {
+    const m = !q || String(p.Name).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q) || String(p.SKU).toLowerCase().includes(q);
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    return m && (!homeLowStockOnly || isLow);
+  });
+
+  if (!items.length) {
+    box.innerHTML = `
+      <div class="card empty-state" style="padding:36px 16px;">
+        <div style="font-size:32px;margin-bottom:8px;">⬆️</div>
+        <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px;">Welcome! Tap "Scan & Quick Bill" above to add items</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:12px;">Scanned product names & images are fetched automatically and saved locally for instant speed.</div>
+        <button class="btn btn-sm btn-primary" onclick="startHomeScan('STOCK')">📷 Scan First Product</button>
+      </div>
+    `;
+    return;
+  }
+
+  box.innerHTML = items.map(p => {
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    const inCart = state.posCart.find(c => c.productId === p.ProductID);
+    return `
+      <div class="prod-grid-card" onclick="tapHomeAddProduct('${p.ProductID}')">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+          <div class="prod-thumb">
+            ${p.ImageURL ? `<img src="${escapeHtml(p.ImageURL)}" alt="" onerror="this.parentElement.textContent='🛍️'" />` : '🛍️'}
+          </div>
+          <div style="min-width:0;">
+            <div class="list-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+            <div class="list-sub" style="color:${isLow ? 'var(--danger)' : 'var(--muted)'};font-weight:${isLow ? '700' : '500'};">
+              ${p.CurrentStock} ${escapeHtml(p.Unit)} ${p.Barcode ? '• #' + escapeHtml(p.Barcode) : ''}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:15px;">${fmtMoney(p.SellingPrice)}</strong>
+          <span class="badge ${inCart ? 'badge-success' : 'badge-warning'}">${inCart ? 'In Bill: ' + inCart.qty : '+ Add'}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function tapHomeAddProduct(productId) {
+  addToPosCart(productId);
+  playScanBeep();
+  renderCleanHome();
+}
+
+function renderHomeCartList() {
+  const list = document.getElementById('homeCartList');
+  if (!list) return;
+  if (!state.posCart.length) {
+    list.innerHTML = `<div class="empty-state">No items in Quick Bill yet. Scan or tap products to add.</div>`;
+    return;
+  }
+  list.innerHTML = state.posCart.map((it, idx) => `
+    <div style="border-bottom:1px solid var(--border);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:700;">${escapeHtml(it.name)}</div>
+        <div style="font-size:11px;color:var(--muted);">${fmtMoney(it.price)} × ${it.qty} = <strong>${fmtMoney(it.qty * it.price)}</strong></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button class="btn btn-sm btn-outline" onclick="modHomeCart(${idx}, -1)">-</button>
+        <strong style="min-width:22px;text-align:center;font-size:13px;">${it.qty}</strong>
+        <button class="btn btn-sm btn-outline" onclick="modHomeCart(${idx}, 1)">+</button>
+        <button class="btn btn-sm btn-danger" onclick="delHomeCart(${idx})">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function modHomeCart(idx, delta) {
   state.posCart[idx].qty += delta;
   if (state.posCart[idx].qty <= 0) state.posCart.splice(idx, 1);
   saveCartState();
-  renderHomeMiniCart();
+  renderCleanHome();
 }
 
-function renderHomeMiniCart() {
-  const box = document.getElementById('homeMiniCartBox');
-  const countBadge = document.getElementById('homeCartCountBadge');
-  const qbBtn = document.getElementById('homeQuickBillBtn');
-  const totalQty = state.posCart.reduce((a, b) => a + b.qty, 0);
-  if (countBadge) countBadge.textContent = `${totalQty} items`;
-  if (qbBtn) qbBtn.innerHTML = `<span>🧾</span> <span>Quick Bill (${fmtMoney(calcCartGrandTotal())})</span>`;
-
-  if (!box) return;
-  if (!state.posCart.length) {
-    box.classList.add('hidden');
-    return;
-  }
-  box.classList.remove('hidden');
-  box.innerHTML = `
-    <div style="max-height:135px;overflow-y:auto;margin-bottom:8px;">
-      ${state.posCart.map((it, idx) => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:12px;border-bottom:1px solid #f1f5f9;">
-          <span style="font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.name)}</span>
-          <div style="display:flex;align-items:center;gap:4px;">
-            <button class="btn btn-sm btn-outline" style="padding:2px 7px;" onclick="updateHomeCartQty(${idx}, -1)">-</button>
-            <strong>${it.qty}</strong>
-            <button class="btn btn-sm btn-outline" style="padding:2px 7px;" onclick="updateHomeCartQty(${idx}, 1)">+</button>
-            <strong style="min-width:48px;text-align:right;">${fmtMoney(it.qty * it.price)}</strong>
-          </div>
-        </div>
-      `).join('')}
-    </div>
-    <div class="grid-2">
-      <button class="btn btn-sm btn-outline" onclick="state.posCart=[];saveCartState();renderHomeMiniCart();">Clear</button>
-      <button class="btn btn-sm btn-primary" onclick="openExpressQuickBillModal()">Checkout & Thermal Print →</button>
-    </div>
-  `;
+function delHomeCart(idx) {
+  state.posCart.splice(idx, 1);
+  saveCartState();
+  renderCleanHome();
 }
 
-function openExpressQuickBillModal() {
-  const grand = calcCartGrandTotal();
-  openModal('⚡ Express 1-Tap Quick Bill', `
-    <div style="margin-bottom:10px;">
-      <div style="max-height:160px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--surface-soft);">
-        ${state.posCart.length ? state.posCart.map(it => `
-          <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #e2e8f0;font-size:13px;">
-            <span><strong>${escapeHtml(it.name)}</strong> × ${it.qty}</span>
-            <span>${fmtMoney(it.qty * it.price)}</span>
-          </div>
-        `).join('') : '<div style="text-align:center;color:var(--muted);font-size:12px;padding:12px;">Cart is empty. Scan a barcode first!</div>'}
-      </div>
-    </div>
-    <div class="grid-2">
-      <div class="form-group"><label class="form-label">Customer Name</label><input id="expCustName" class="form-control" value="Walk-in Customer" /></div>
-      <div class="form-group"><label class="form-label">Mobile (WhatsApp)</label><input id="expCustMob" class="form-control" type="tel" placeholder="10-digit mobile" /></div>
-    </div>
-    <div class="grid-2">
-      <div class="form-group">
-        <label class="form-label">Payment Mode</label>
-        <select id="expPayMode" class="form-control"><option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Card">Card</option><option value="Credit">Credit (Udhaar)</option></select>
-      </div>
-      <div class="form-group"><label class="form-label">Total Payable</label><input class="form-control" style="font-weight:800;color:var(--primary);" value="${fmtMoney(grand)}" readonly /></div>
-    </div>
-    <div class="grid-2">
-      <button class="btn btn-outline" onclick="submitExpressQuickSale(false)">Save Bill</button>
-      <button class="btn btn-primary" onclick="submitExpressQuickSale(true)">🖨️ Save & Thermal Print</button>
-    </div>
-  `);
-}
-
-async function submitExpressQuickSale(autoThermalPrint) {
+function submitHomeQuickBill(autoThermalPrint) {
   if (!state.posCart.length) {
     showToast('Scan or add at least one product first!', 'error');
     return;
   }
   const grand = calcCartGrandTotal();
-  const mode = document.getElementById('expPayMode').value;
-  const res = await apiCall('createSale', {
+  const mode = document.getElementById('hqPayMode').value;
+  const created = createSaleLocalFirst({
     customerId: 'WALK-IN',
-    customerName: document.getElementById('expCustName').value.trim() || 'Walk-in Customer',
-    customerMobile: document.getElementById('expCustMob').value.trim(),
+    customerName: document.getElementById('hqCustName').value.trim() || 'Walk-in Customer',
+    customerMobile: document.getElementById('hqCustMob').value.trim(),
     items: state.posCart,
     discountTotal: 0,
     paymentMode: mode,
     paidAmount: mode === 'Credit' ? 0 : grand
   });
-  if (!res.success) {
-    showToast(res.message || 'Failed to save bill', 'error');
-    return;
-  }
+
   state.posCart = [];
   saveCartState();
-  closeModal();
-  showToast('Quick Bill saved!', 'success');
+  homeTab = 'ITEMS';
+  renderCleanHome();
+  showToast('Bill created instantly & syncing in background!', 'success');
+
   if (autoThermalPrint) {
-    triggerDirectThermalPrint(res.data.sale, res.data.items, '80mm');
+    triggerDirectThermalPrint(created.sale, created.items, '80mm');
   } else {
-    showInvoiceSuccessModal(res.data.sale, res.data.items, 'TPL-02');
+    showInvoiceSuccessModal(created.sale, created.items, 'TPL-02');
   }
   trackBillAndCheckDonationPopup();
-  loadDashboard();
 }
 </script>
 </body>

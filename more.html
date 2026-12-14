@@ -68,6 +68,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 function renderMoreGrid() {
   const tiles = [
+    { id: 'analytics', ico: '📈', lbl: 'Shop Analytics' },
     { id: 'sales', ico: '🧾', lbl: 'Sales Bills' },
     { id: 'purchases', ico: '📥', lbl: 'Purchases' },
     { id: 'customers', ico: '👥', lbl: 'Customers' },
@@ -105,6 +106,7 @@ function renderMoreGrid() {
 
 function openSubModule(mod) {
   const map = {
+    analytics: renderAnalyticsOverview,
     sales: renderSalesHistory,
     purchases: renderPurchasesModule,
     customers: renderCustomersModule,
@@ -135,6 +137,93 @@ function backHeader(title, rightBtnHtml = '') {
         <div class="section-title">${title}</div>
       </div>
       ${rightBtnHtml}
+    </div>
+  `;
+}
+
+
+// --- BUSINESS ANALYTICS & FREE FEATURES OVERVIEW (MOVED FROM HOME) ---
+async function renderAnalyticsOverview() {
+  const container = document.getElementById('mainContainer');
+  container.innerHTML = `${backHeader('Shop Analytics & P&L')}<div class="empty-state">Loading business metrics...</div>`;
+  const res = await apiCall('getDashboard', { branchId: state.branch ? state.branch.BranchID : 'ALL' }, true);
+  if (!res.success) {
+    container.innerHTML = `${backHeader('Shop Analytics & P&L')}<div class="card">Offline mode — connect to view live analytics.</div>`;
+    return;
+  }
+  const m = res.data.metrics;
+  const last7 = res.data.charts.last7Days || [];
+  const max7 = Math.max(1, ...last7.map(d => d.sales));
+  const monthly = res.data.charts.monthly || [];
+
+  container.innerHTML = `
+    ${backHeader('Shop Analytics & P&L')}
+    <div class="finflow-hero-card">
+      <div class="hero-eyebrow">Net Cash in Hand & Liquidity</div>
+      <div class="hero-amount">${fmtMoney(m.cashInHand)}</div>
+      <div class="hero-pills">
+        <div><div class="hero-pill-lbl">Today Sales</div><div class="hero-pill-val" style="color:#6ee7b7;">+${fmtMoney(m.todaySales)}</div></div>
+        <div><div class="hero-pill-lbl">Today Profit</div><div class="hero-pill-val" style="color:#fde68a;">${fmtMoney(m.todayProfit)}</div></div>
+        <div><div class="hero-pill-lbl">Today Expense</div><div class="hero-pill-val" style="color:#fca5a5;">-${fmtMoney(m.todayExpense)}</div></div>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Today's Purchase</span><span>📥</span></div><div class="kpi-val">${fmtMoney(m.todayPurchase)}</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Customer Due</span><span>📒</span></div><div class="kpi-val" style="color:var(--warning);">${fmtMoney(m.customerDue)}</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Supplier Due</span><span>🏭</span></div><div class="kpi-val" style="color:var(--danger);">${fmtMoney(m.supplierDue)}</div></div>
+      <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Stock Valuation</span><span>📦</span></div><div class="kpi-val">${fmtMoney(m.stockValue)}</div></div>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px;">7-Day Revenue Cashflow</strong>
+      <div class="chart-bars">
+        ${last7.map(d => `
+          <div class="bar-col">
+            <div style="font-size:9px;font-weight:700;color:var(--muted);margin-bottom:3px;">${d.sales > 0 ? Math.round(d.sales) : ''}</div>
+            <div class="bar-fill" style="height:${Math.round((d.sales / max7) * 90)}%;"></div>
+            <div class="bar-lbl">${escapeHtml(d.date)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px;display:block;margin-bottom:8px;">Monthly P&L Cashflow Statement</strong>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Month</th><th>Sales</th><th>Expense</th><th>Net Profit</th></tr></thead>
+          <tbody>
+            ${monthly.map(r => `
+              <tr>
+                <td><strong>${escapeHtml(r.month)}</strong></td>
+                <td>${fmtMoney(r.sales)}</td>
+                <td style="color:var(--danger);">${fmtMoney(r.expense)}</td>
+                <td style="color:${r.profit >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:800;">${fmtMoney(r.profit)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="features-showcase-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;color:var(--text);">🎁 All Features Included Free</strong>
+        <span class="badge badge-success">100% Free Plan</span>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Camera Barcode POS</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> 58mm / 80mm Thermal Print</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Custom UPI QR on Bills</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> 10 GST Invoice Templates</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Customer & Supplier Khata</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> WhatsApp Bill & Reminders</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Live Stock & Low Alerts</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Cash Book & Expenses</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Staff, Attendance & Salary</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Multi-Branch & CSV Reports</div>
+      </div>
     </div>
   `;
 }

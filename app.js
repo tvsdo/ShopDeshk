@@ -1,6 +1,5 @@
 // ============================================================================
-// ShopDeshk Shared Multi-Page Runtime (app.js)
-// Connected Web App URL: https://script.google.com/macros/s/AKfycbwRaHOQ5VHJwE9B-smBxtaUpURmvtoWXCYk0iYz3Etq7DrNCpXj7e2WArTX8aGrIdXG/exec
+// ShopDeshk Local-First Runtime (app.js) — Zero-Lag Sync & Image Auto-Host
 // ============================================================================
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwRaHOQ5VHJwE9B-smBxtaUpURmvtoWXCYk0iYz3Etq7DrNCpXj7e2WArTX8aGrIdXG/exec';
 const DEFAULT_MERCHANT_UPI = 'mobileandmoreshop@ibl';
@@ -22,19 +21,80 @@ const state = {
     products: JSON.parse(localStorage.getItem('shopdeshk_cache_products') || '[]'),
     customers: JSON.parse(localStorage.getItem('shopdeshk_cache_customers') || '[]'),
     suppliers: JSON.parse(localStorage.getItem('shopdeshk_cache_suppliers') || '[]'),
+    sales: JSON.parse(localStorage.getItem('shopdeshk_cache_sales') || '[]'),
+    dashboard: JSON.parse(localStorage.getItem('shopdeshk_cache_dashboard') || 'null'),
     employees: []
   },
-  posCart: JSON.parse(localStorage.getItem('shopdeshk_pos_cart') || '[]')
+  posCart: JSON.parse(localStorage.getItem('shopdeshk_pos_cart') || '[]'),
+  syncQueue: JSON.parse(localStorage.getItem('shopdeshk_sync_queue') || '[]')
 };
 
 function saveCartState() {
   localStorage.setItem('shopdeshk_pos_cart', JSON.stringify(state.posCart));
 }
 
-function saveCache(key, arr) {
-  state.cache[key] = arr || [];
-  try { localStorage.setItem('shopdeshk_cache_' + key, JSON.stringify(state.cache[key])); } catch (e) {}
+function saveCache(key, data) {
+  state.cache[key] = data;
+  try { localStorage.setItem('shopdeshk_cache_' + key, JSON.stringify(data)); } catch (e) {}
 }
+
+function saveSyncQueue() {
+  try { localStorage.setItem('shopdeshk_sync_queue', JSON.stringify(state.syncQueue)); } catch (e) {}
+  updateSyncIndicator();
+}
+
+function updateSyncIndicator() {
+  const el = document.getElementById('syncStatusPill');
+  if (!el) return;
+  if (state.syncQueue.length > 0) {
+    el.textContent = `⏳ Syncing (${state.syncQueue.length})`;
+    el.style.background = '#fef3c7';
+    el.style.color = '#92400e';
+  } else {
+    el.textContent = '● Synced';
+    el.style.background = 'rgba(255,255,255,0.16)';
+    el.style.color = '#a7f3d0';
+  }
+}
+
+// Enqueue write operations for instant UI + background Google Sheets sync
+function enqueueBackgroundSync(action, data) {
+  state.syncQueue.push({
+    id: 'Q-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    action,
+    data,
+    createdAt: Date.now()
+  });
+  saveSyncQueue();
+  setTimeout(processSyncQueue, 400);
+}
+
+let _isSyncingQueue = false;
+async function processSyncQueue() {
+  if (_isSyncingQueue || !state.syncQueue.length || !state.token) return;
+  _isSyncingQueue = true;
+  updateSyncIndicator();
+
+  while (state.syncQueue.length > 0) {
+    const job = state.syncQueue[0];
+    const res = await apiCall(job.action, job.data, true);
+    if (res && res.success) {
+      state.syncQueue.shift();
+      saveSyncQueue();
+    } else if (res && res.code === 'UNAUTHORIZED') {
+      break;
+    } else {
+      // Retry later silently without blocking user
+      break;
+    }
+  }
+  _isSyncingQueue = false;
+  updateSyncIndicator();
+}
+
+// Auto-sync background worker every 8 seconds
+setInterval(processSyncQueue, 8000);
+window.addEventListener('online', processSyncQueue);
 
 const INVOICE_TEMPLATES = [
   { id: 'TPL-01', name: 'FinFlow Indigo Pro', accent: '#4f46e5', style: 'clean' },
@@ -55,7 +115,7 @@ const EXPENSE_CATEGORIES = [
 ];
 
 // ============================================================================
-// UI HELPERS (TOAST, MODAL, CONFIRM, LOADER)
+// NON-BLOCKING UI HELPERS (TOAST, MODAL, CONFIRM)
 // ============================================================================
 function showToast(msg, type = 'info') {
   const wrap = document.getElementById('toastWrap');
@@ -64,12 +124,13 @@ function showToast(msg, type = 'info') {
   el.className = `toast toast-${type}`;
   el.textContent = msg;
   wrap.appendChild(el);
-  setTimeout(() => { el.remove(); }, 3400);
+  setTimeout(() => { el.remove(); }, 2800);
 }
 
+// Kept for backward compatibility; defaults to silent/non-blocking so UI never freezes
 function setLoading(flag) {
   const el = document.getElementById('loader');
-  if (el) el.classList.toggle('hidden', !flag);
+  if (el && !flag) el.classList.add('hidden');
 }
 
 function openModal(title, html) {
@@ -109,14 +170,15 @@ function fmtMoney(num) {
 }
 
 // ============================================================================
-// API CLIENT (CORS-SAFE POST + GET FALLBACK)
+// SILENT BACKGROUND API CLIENT
 // ============================================================================
-async function apiCall(action, data = {}, silent = false) {
+async function apiCall(action, data = {}, silent = true) {
   if (!state.apiUrl || !state.apiUrl.startsWith('https://')) {
-    showToast('Please configure Apps Script Web App URL.', 'error');
     return { success: false, message: 'API URL not configured.' };
   }
-  if (!silent) setLoading(true);
+  const loaderEl = document.getElementById('loader');
+  if (!silent && loaderEl) loaderEl.classList.remove('hidden');
+
   try {
     const payload = Object.assign({}, data, { action, token: state.token });
     const bodyStr = JSON.stringify(payload);
@@ -144,30 +206,22 @@ async function apiCall(action, data = {}, silent = false) {
       }
     }
 
-    let json;
-    try {
-      json = JSON.parse(text);
-    } catch (parseErr) {
-      throw new Error('Server returned HTML instead of JSON. Ensure Web App access is set to "Anyone".');
-    }
-
-    if (!silent) setLoading(false);
+    const json = JSON.parse(text);
+    if (!silent && loaderEl) loaderEl.classList.add('hidden');
 
     if (json.code === 'UNAUTHORIZED') {
-      showToast('Session expired. Redirecting to login...', 'error');
       clearSessionAndGoLogin();
       return json;
     }
     return json;
   } catch (err) {
-    if (!silent) setLoading(false);
-    showToast(err.message || 'Unable to connect. Please try again.', 'error');
-    return { success: false, message: err.message || 'Connection failed' };
+    if (!silent && loaderEl) loaderEl.classList.add('hidden');
+    return { success: false, message: err.message || 'Offline mode' };
   }
 }
 
 // ============================================================================
-// SESSION GUARD & HEADER SHELL INITIALIZATION
+// SESSION & INSTANT SHELL INITIALIZATION
 // ============================================================================
 function persistSession(data) {
   state.token = data.token;
@@ -192,11 +246,11 @@ function clearSessionAndGoLogin() {
 }
 
 async function logoutUser() {
-  await apiCall('logout', {}, true);
+  apiCall('logout', {}, true);
   clearSessionAndGoLogin();
 }
 
-function initAppShell(activeTab) {
+function initAppShell(activeTab, onBackgroundDataReady = null) {
   if (!state.token || !state.user) {
     window.location.href = 'index.html';
     return false;
@@ -210,30 +264,63 @@ function initAppShell(activeTab) {
     el.classList.toggle('active', el.getAttribute('data-tab') === activeTab);
   });
 
-  // Refresh settings silently
-  apiCall('getSettings', {}, true).then(res => {
-    if (res.success && res.data) {
-      state.settings = res.data;
-      localStorage.setItem('shopdeshk_settings', JSON.stringify(res.data));
-      if (res.data.business) {
-        state.business = res.data.business;
-        localStorage.setItem('shopdeshk_biz', JSON.stringify(res.data.business));
+  updateSyncIndicator();
+  processSyncQueue();
+
+  // Silent background refresh (never blocks UI)
+  Promise.all([
+    apiCall('getProducts', {}, true),
+    apiCall('getSettings', {}, true),
+    apiCall('getSales', {}, true)
+  ]).then(([pRes, sRes, salesRes]) => {
+    if (pRes && pRes.success && Array.isArray(pRes.data)) {
+      // Merge server products while preserving any unsynced local products
+      const unsyncedProds = state.cache.products.filter(p => String(p.ProductID).startsWith('LOCAL-'));
+      saveCache('products', [...unsyncedProds, ...pRes.data]);
+    }
+    if (salesRes && salesRes.success && Array.isArray(salesRes.data)) {
+      const unsyncedSales = state.cache.sales.filter(s => String(s.SaleID).startsWith('LOCAL-'));
+      saveCache('sales', [...unsyncedSales, ...salesRes.data]);
+    }
+    if (sRes && sRes.success && sRes.data) {
+      state.settings = sRes.data;
+      localStorage.setItem('shopdeshk_settings', JSON.stringify(sRes.data));
+      if (sRes.data.business) {
+        state.business = sRes.data.business;
+        localStorage.setItem('shopdeshk_biz', JSON.stringify(sRes.data.business));
         if (shopEl) shopEl.textContent = state.business.BusinessName;
       }
     }
+    if (typeof onBackgroundDataReady === 'function') onBackgroundDataReady();
   });
+
   return true;
 }
 
+function findProductByCode(rawCode) {
+  const clean = String(rawCode || '').trim().toLowerCase();
+  if (!clean) return null;
+  const noLeadingZeros = clean.replace(/^0+/, '');
+  return state.cache.products.find(p => {
+    const b = String(p.Barcode || '').trim().toLowerCase();
+    const s = String(p.SKU || '').trim().toLowerCase();
+    const id = String(p.ProductID || '').trim().toLowerCase();
+    return b === clean || s === clean || id === clean ||
+      (noLeadingZeros && (b.replace(/^0+/, '') === noLeadingZeros || s.replace(/^0+/, '') === noLeadingZeros));
+  }) || null;
+}
+
 function openProfileModal() {
-  openModal('Account & Session', `
+  openModal('Account & Sync Status', `
     <div style="font-size:13px;margin-bottom:14px;background:var(--surface-soft);padding:12px;border-radius:12px;">
-      <div style="margin-bottom:4px;"><strong>User:</strong> ${escapeHtml(state.user?.name || state.user?.email || '')} (${escapeHtml(state.user?.role || '')})</div>
-      <div style="margin-bottom:4px;"><strong>Shop:</strong> ${escapeHtml(state.business?.BusinessName || 'Platform Admin')}</div>
-      <div style="margin-bottom:4px;"><strong>Active Branch:</strong> ${escapeHtml(state.branch?.BranchName || 'All')}</div>
-      <div style="font-size:11px;color:var(--success);font-weight:700;margin-top:6px;">● Connected to Apps Script Cloud</div>
+      <div style="margin-bottom:4px;"><strong>User:</strong> ${escapeHtml(state.user?.name || state.user?.email || '')}</div>
+      <div style="margin-bottom:4px;"><strong>Shop:</strong> ${escapeHtml(state.business?.BusinessName || 'ShopDeshk')}</div>
+      <div style="margin-bottom:4px;"><strong>Branch:</strong> ${escapeHtml(state.branch?.BranchName || 'Main Branch')}</div>
+      <div style="font-size:11px;color:var(--success);font-weight:700;margin-top:6px;">
+        ${state.syncQueue.length ? `⏳ ${state.syncQueue.length} items waiting to sync in background` : '● All local data synced with Google Sheets'}
+      </div>
     </div>
-    <a class="btn btn-outline btn-block" style="margin-bottom:8px;" href="more.html?mod=branches">Switch Branch</a>
+    <button class="btn btn-outline btn-block" style="margin-bottom:8px;" onclick="processSyncQueue();showToast('Background sync triggered','info');closeModal();">🔄 Force Sync Now</button>
     <a class="btn btn-outline btn-block" style="margin-bottom:8px;" href="more.html?mod=settings">Shop & QR Settings</a>
     <button class="btn btn-danger btn-block" onclick="logoutUser()">Logout Safely</button>
   `);
@@ -279,7 +366,7 @@ function trackBillAndCheckDonationPopup() {
   let billCount = parseInt(localStorage.getItem('shopdeshk_bill_counter') || '0', 10) + 1;
   localStorage.setItem('shopdeshk_bill_counter', String(billCount));
   if (billCount === 2 || (billCount > 2 && (billCount - 2) % 3 === 0)) {
-    setTimeout(() => openCoffeeDonationModal(true), 800);
+    setTimeout(() => openCoffeeDonationModal(true), 700);
   }
 }
 
@@ -288,11 +375,11 @@ function openCoffeeDonationModal(isAutoPrompt = false) {
     <div style="text-align:center;">
       <div style="font-size:34px;margin-bottom:4px;">☕💛</div>
       <div style="font-size:16px;font-weight:800;color:#78350f;">
-        ${isAutoPrompt ? 'Enjoying Fast Billing on ShopDeshk?' : 'Buy the Developer a Coffee!'}
+        ${isAutoPrompt ? 'Enjoying Instant Billing on ShopDeshk?' : 'Buy the Developer a Coffee!'}
       </div>
       <p style="font-size:12px;color:var(--text-secondary);margin:6px 0 12px;line-height:1.45;">
-        ShopDeshk gives you POS, Barcode Scanner, Thermal Print, Khata & Inventory <strong>100% Free</strong>.
-        Your small coffee contribution keeps the app free for every shopkeeper!
+        ShopDeshk gives you POS, Barcode Scanner, Thermal Print, Khata & Inventory <strong>Free</strong>.
+        Your coffee support keeps this app fast and free for every shopkeeper!
       </p>
       <div style="display:flex;justify-content:center;gap:6px;margin-bottom:10px;">
         <button type="button" class="btn btn-sm btn-outline" onclick="updateCoffeeQrAmount(29)">₹29</button>
@@ -356,7 +443,7 @@ function openCameraBarcodeScanner(onCodeDetected, title = '📷 Scan Product Bar
       Point your phone camera at the barcode (EAN-13, UPC, Code-128, QR)
     </p>
     <div class="grid-2" style="margin-top:8px;">
-      <input id="manualBarcodeInput" class="form-control" placeholder="Or type barcode manually..." />
+      <input id="manualBarcodeInput" class="form-control" placeholder="Or type barcode manually..." onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('manualBarcodeBtn').click();}" />
       <button class="btn btn-primary" id="manualBarcodeBtn">Add Code</button>
     </div>
   `);
@@ -378,10 +465,10 @@ function openCameraBarcodeScanner(onCodeDetected, title = '📷 Scan Product Bar
       let lastScanTime = 0;
       activeScanner.start(
         { facingMode: 'environment' },
-        { fps: 12, qrbox: { width: 250, height: 140 } },
+        { fps: 14, qrbox: { width: 250, height: 140 } },
         (decodedText) => {
           const now = Date.now();
-          if (now - lastScanTime < 1400) return;
+          if (now - lastScanTime < 1300) return;
           lastScanTime = now;
           onCodeDetected(decodedText);
         },
@@ -390,7 +477,7 @@ function openCameraBarcodeScanner(onCodeDetected, title = '📷 Scan Product Bar
         document.getElementById('qrReaderBox').innerHTML = '<div style="color:#fca5a5;padding:20px;text-align:center;font-size:13px;">Camera unavailable or blocked. Type barcode below.</div>';
       });
     } catch (e) {}
-  }, 150);
+  }, 120);
 }
 
 function calcCartGrandTotal() {
@@ -419,6 +506,90 @@ function addToPosCart(productId) {
     });
   }
   saveCartState();
+}
+
+// Local-First Instant Product Save (Updates localStorage immediately + queues Google Sheets sync)
+function saveProductLocalFirst(prodData) {
+  const tempId = 'LOCAL-PRD-' + Date.now();
+  const newProd = Object.assign({
+    ProductID: tempId,
+    CurrentStock: Number(prodData.OpeningStock) || 0,
+    MinStock: Number(prodData.MinStock) || 5,
+    GSTRate: Number(prodData.GSTRate) || 0,
+    Unit: prodData.Unit || 'PCS',
+    Category: prodData.Category || 'General',
+    ImageURL: prodData.ImageURL || ''
+  }, prodData);
+
+  state.cache.products.unshift(newProd);
+  saveCache('products', state.cache.products);
+  enqueueBackgroundSync('saveProduct', prodData);
+  return newProd;
+}
+
+// Local-First Instant Sale Creation (Generates bill & thermal print in 0ms + syncs to Sheets in background)
+function createSaleLocalFirst(salePayload) {
+  const now = new Date().toISOString();
+  const invNum = 'INV-' + String(Date.now()).slice(-6);
+  let subTotal = 0, taxTotal = 0;
+
+  const processedItems = salePayload.items.map(it => {
+    const qty = Number(it.qty) || 1;
+    const price = Number(it.price) || 0;
+    const gst = Number(it.gstRate) || 0;
+    const base = qty * price;
+    const taxAmt = +(base * (gst / 100)).toFixed(2);
+    subTotal += base;
+    taxTotal += taxAmt;
+
+    // Deduct stock locally right away
+    const prod = state.cache.products.find(p => p.ProductID === it.productId);
+    if (prod) {
+      prod.CurrentStock = Math.max(0, (Number(prod.CurrentStock) || 0) - qty);
+    }
+
+    return {
+      ProductID: it.productId,
+      ProductName: it.name,
+      Qty: qty,
+      UnitPrice: price,
+      Discount: 0,
+      GSTRate: gst,
+      TaxAmount: taxAmt,
+      LineTotal: +(base + taxAmt).toFixed(2)
+    };
+  });
+
+  saveCache('products', state.cache.products);
+
+  const disc = Number(salePayload.discountTotal) || 0;
+  const grandTotal = Math.max(0, +(subTotal - disc + taxTotal).toFixed(2));
+  const mode = salePayload.paymentMode || 'Cash';
+  const paidAmount = mode === 'Credit' ? 0 : (salePayload.paidAmount !== undefined ? Number(salePayload.paidAmount) : grandTotal);
+  const dueAmount = +(grandTotal - paidAmount).toFixed(2);
+
+  const saleObj = {
+    SaleID: 'LOCAL-SALE-' + Date.now(),
+    InvoiceNo: invNum,
+    SaleDate: now.slice(0, 10),
+    CustomerID: salePayload.customerId || 'WALK-IN',
+    CustomerName: salePayload.customerName || 'Walk-in Customer',
+    CustomerMobile: salePayload.customerMobile || '',
+    SubTotal: +subTotal.toFixed(2),
+    DiscountTotal: disc,
+    TaxTotal: +taxTotal.toFixed(2),
+    GrandTotal: grandTotal,
+    PaidAmount: paidAmount,
+    DueAmount: dueAmount,
+    PaymentMode: mode,
+    Status: dueAmount > 0 ? 'Credit' : 'Paid'
+  };
+
+  state.cache.sales.unshift(saleObj);
+  saveCache('sales', state.cache.sales);
+  enqueueBackgroundSync('createSale', salePayload);
+
+  return { sale: saleObj, items: processedItems };
 }
 
 function buildThermalReceiptHtml(sale, items, paperWidth = '80mm') {
@@ -502,7 +673,7 @@ function triggerDirectThermalPrint(sale, items, paperWidth = '80mm') {
   setTimeout(() => {
     window.print();
     printArea.classList.add('hidden');
-  }, 150);
+  }, 120);
 }
 
 function buildInvoiceHtml(sale, items, tplId) {
@@ -613,7 +784,7 @@ function uploadFileToDrive(file) {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = async () => {
-      const res = await apiCall('uploadFile', { fileName: file.name, mimeType: file.type, base64: reader.result });
+      const res = await apiCall('uploadFile', { fileName: file.name, mimeType: file.type, base64: reader.result }, true);
       resolve(res.success ? res.data : null);
     };
     reader.readAsDataURL(file);
@@ -621,13 +792,13 @@ function uploadFileToDrive(file) {
 }
 
 // ============================================================================
-// AUTOMATIC MULTI-SOURCE & GOOGLE BARCODE LOOKUP ENGINE (ZERO-CLICK AUTO-FILL)
+// AUTOMATIC MULTI-SOURCE & GOOGLE IMAGE BARCODE LOOKUP (HOSTS IMAGE URL IN SHEET)
 // ============================================================================
 async function lookupProductByBarcodeOnline(barcode) {
   const cleanCode = String(barcode || '').trim();
   if (!cleanCode) return { found: false, barcode: '' };
 
-  // 1. Query Open Food Facts, Open Products Facts, Open Beauty Facts in parallel for instant speed
+  // 1. Parallel Open Catalogs (OpenFoodFacts, OpenProducts, OpenBeauty) -> returns Name + Brand + Category + Hosted Image URL
   const openEndpoints = [
     { url: `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json`, src: 'OpenFoodFacts' },
     { url: `https://world.openproductsfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json`, src: 'OpenProducts' },
@@ -647,7 +818,7 @@ async function lookupProductByBarcodeOnline(barcode) {
         const fullName = [brand, name, qtyStr].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
         const catRaw = (p.categories_tags && p.categories_tags[0]) ? p.categories_tags[0].replace(/^en:/, '').replace(/-/g, ' ') : 'General';
         const category = catRaw.charAt(0).toUpperCase() + catRaw.slice(1);
-        const image = p.image_front_small_url || p.image_url || '';
+        const image = p.image_front_small_url || p.image_front_url || p.image_url || '';
         if (fullName) {
           return { found: true, source: ep.src, name: fullName, brand, category, image, mrp: 0 };
         }
@@ -660,35 +831,13 @@ async function lookupProductByBarcodeOnline(barcode) {
   const hit = openResults.find(r => r && r.found);
   if (hit) return hit;
 
-  // 2. Fallback: UPCitemdb public lookup
-  try {
-    const upcRes = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(cleanCode)}`);
-    if (upcRes.ok) {
-      const upcData = await upcRes.json();
-      if (upcData && upcData.items && upcData.items.length > 0) {
-        const item = upcData.items[0];
-        if (item.title) {
-          return {
-            found: true,
-            source: 'UPC Directory',
-            name: item.title,
-            brand: item.brand || '',
-            category: (item.category || 'General').split('>').pop().trim(),
-            image: (item.images && item.images[0]) || '',
-            mrp: Number(item.lowest_recorded_price) || 0
-          };
-        }
-      }
-    }
-  } catch (e) {}
-
-  // 3. Automatic Backend Google Search Lookup via Apps Script (for Indian 890... & local retail barcodes)
+  // 2. Backend Apps Script Google + Web Image/Title Auto-Lookup
   try {
     const gsRes = await apiCall('lookupBarcodeGoogle', { barcode: cleanCode }, true);
     if (gsRes && gsRes.success && gsRes.data && gsRes.data.name) {
       return {
         found: true,
-        source: 'Google Search Auto-Detect',
+        source: gsRes.message || 'Google Auto-Detect',
         name: gsRes.data.name,
         brand: gsRes.data.brand || '',
         category: gsRes.data.category || 'General',

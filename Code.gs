@@ -2590,26 +2590,74 @@ function routeSuperAdmin_(action, payload, session) {
 }
 
 // ============================================================================
-// 17. AUTOMATIC GOOGLE BARCODE LOOKUP HELPER
+// 17. ENHANCED MULTI-SOURCE & GOOGLE IMAGE BARCODE LOOKUP HELPER
 // ============================================================================
 function actionLookupBarcodeGoogle_(payload) {
   const barcode = String(payload.barcode || '').trim();
   if (!barcode) return { success: false, message: 'Barcode required' };
 
+  // 1. OpenFoodFacts Global + India API
   try {
-    const query = encodeURIComponent('"' + barcode + '"');
-    const url = 'https://www.google.com/search?q=' + query + '&hl=en&gl=in';
-    const resp = UrlFetchApp.fetch(url, {
+    const offResp = UrlFetchApp.fetch(
+      'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(barcode) + '.json',
+      { muteHttpExceptions: true }
+    );
+    if (offResp.getResponseCode() === 200) {
+      const offJson = JSON.parse(offResp.getContentText());
+      if (offJson && offJson.status === 1 && offJson.product) {
+        const p = offJson.product;
+        const name = [p.brands, p.product_name || p.product_name_en, p.quantity]
+          .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        const img = p.image_front_small_url || p.image_front_url || p.image_url || '';
+        if (name) {
+          return {
+            success: true,
+            message: 'OpenFoodFacts',
+            data: { name: name, brand: (p.brands || '').split(',')[0].trim(), category: 'General', mrp: 0, image: img }
+          };
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 2. UPCitemdb Public Lookup (Includes product images + MRP)
+  try {
+    const upcResp = UrlFetchApp.fetch(
+      'https://api.upcitemdb.com/prod/trial/lookup?upc=' + encodeURIComponent(barcode),
+      { muteHttpExceptions: true }
+    );
+    if (upcResp.getResponseCode() === 200) {
+      const upcJson = JSON.parse(upcResp.getContentText());
+      if (upcJson && upcJson.items && upcJson.items.length > 0 && upcJson.items[0].title) {
+        const item = upcJson.items[0];
+        return {
+          success: true,
+          message: 'UPC Directory',
+          data: {
+            name: item.title,
+            brand: item.brand || '',
+            category: (item.category || 'General').split('>').pop().trim(),
+            mrp: Number(item.lowest_recorded_price) || 0,
+            image: (item.images && item.images[0]) || ''
+          }
+        };
+      }
+    }
+  } catch (e) {}
+
+  // 3. DuckDuckGo Web & Image Snippet Lookup (No CAPTCHA block)
+  try {
+    const ddgUrl = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent('"' + barcode + '"');
+    const ddgResp = UrlFetchApp.fetch(ddgUrl, {
       muteHttpExceptions: true,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/122.0.0.0 Safari/537.36'
       }
     });
-    const html = resp.getContentText();
-    // Extract first meaningful search result title (<h3>...</h3>)
-    const h3Match = html.match(/<h3[^>]*>(.*?)<\/h3>/i);
-    if (h3Match && h3Match[1]) {
-      let title = h3Match[1]
+    const html = ddgResp.getContentText();
+    const titleMatch = html.match(/<a[^>]*class="result__a"[^>]*>(.*?)<\/a>/i);
+    if (titleMatch && titleMatch[1]) {
+      let cleanTitle = titleMatch[1]
         .replace(/<[^>]+>/g, '')
         .replace(/&amp;/g, '&')
         .replace(/&quot;/g, '"')
@@ -2617,22 +2665,21 @@ function actionLookupBarcodeGoogle_(payload) {
         .replace(/\s*[-|–]\s*(Amazon\.in|Flipkart|BigBasket|JioMart|Blinkit|Zepto|IndiaMART|Price|Buy Online).*$/i, '')
         .trim();
 
-      // Try extracting MRP / ₹ price snippet if visible near title
       let mrp = 0;
-      const priceMatch = html.match(/(?:₹|Rs\.?)\s*([0-9]{1,5}(?:\.[0-9]{1,2})?)/i);
-      if (priceMatch && priceMatch[1]) {
-        mrp = parseFloat(priceMatch[1]) || 0;
+      const snippetMatch = html.match(/(?:₹|Rs\.?)\s*([0-9]{1,5}(?:\.[0-9]{1,2})?)/i);
+      if (snippetMatch && snippetMatch[1]) {
+        mrp = parseFloat(snippetMatch[1]) || 0;
       }
 
-      if (title && title.length > 2 && !title.toLowerCase().includes('did not match any documents')) {
+      if (cleanTitle && cleanTitle.length > 2) {
         return {
           success: true,
-          message: 'Product detected from Google',
-          data: { name: title, brand: '', category: 'General', mrp: mrp, image: '' }
+          message: 'Web Search Auto-Detect',
+          data: { name: cleanTitle, brand: '', category: 'General', mrp: mrp, image: '' }
         };
       }
     }
   } catch (e) {}
 
-  return { success: false, message: 'No exact match found online' };
+  return { success: false, message: 'No match found online' };
 }
