@@ -243,6 +243,7 @@
     cursor: pointer;
   }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 </head>
 <body>
 <div id="toastWrap" class="toast-wrap"></div>
@@ -421,11 +422,15 @@ async function onBarcodeScannedInSplitPos(rawCode) {
   playScanBeep();
 
   if (existing) {
-    // If product exists with valid price, add directly to bill stack
     if (Number(existing.SellingPrice) > 0) {
-      addToPosCart(existing.ProductID);
-      renderLiveBillList();
-      showToast(`${existing.Name} • ${fmtMoney(existing.SellingPrice)}`, 'success');
+      if (String(existing.Unit || '').toLowerCase() === 'kg') {
+        pickSavedLooseItem(existing.ProductID);
+      } else {
+        if (addToPosCart(existing.ProductID, 1)) {
+          renderLiveBillList();
+          showToast(`${existing.Name} • ${fmtMoney(existing.SellingPrice)}`, 'success');
+        }
+      }
     } else {
       openQuickSellingPricePopup(code, existing.Name, existing.ImageURL || '', existing.ProductID);
     }
@@ -523,15 +528,36 @@ function confirmQuickPriceAdd(barcode, imageUrl, existingProductId) {
   showToast(`Added ${itemName} (₹${sellPrice})`, 'success');
 }
 
-// LOOSE ITEM POPUP (For unbarcoded items like loose rice, dal, sugar, spices)
+// LOOSE ITEM POPUP (Supports saved Loose Stock + Custom Piece 'pc' / Weight 'kg')
 function openLooseItemModal() {
-  openModal('Add Loose Grocery Item', `
+  const savedLoose = state.cache.products.filter(p => !p.Barcode || String(p.SKU).startsWith('LOOSE') || p.Category === 'Loose Grocery');
+  openModal('⚖️ Add Loose Item (Piece / KG)', `
+    ${savedLoose.length ? `
+      <div style="margin-bottom:12px;">
+        <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:6px;">Saved Loose Items in Shop (Tap to Add):</div>
+        <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;">
+          ${savedLoose.map(p => `
+            <div onclick="pickSavedLooseItem('${p.ProductID}')" style="min-width:115px;background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:7px 9px;cursor:pointer;">
+              <div style="font-size:12px;font-weight:800;color:#78350f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+              <div style="font-size:11px;font-weight:700;color:#92400e;">${fmtMoney(p.SellingPrice)}/${escapeHtml(p.Unit || 'kg')} (Stk: ${p.CurrentStock})</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
     <form onsubmit="submitLooseItem(event)">
       <div class="form-group">
         <label class="form-label">Item Name *</label>
-        <input id="looseName" class="form-control" placeholder="e.g. Loose Sugar / Dal / Aloo" required autofocus />
+        <input id="looseName" class="form-control" placeholder="e.g. Loose Sugar / Dal / Egg" required autofocus />
       </div>
-      <div class="grid-2">
+      <div class="grid-3">
+        <div class="form-group">
+          <label class="form-label">Unit</label>
+          <select id="looseUnit" class="form-control">
+            <option value="kg">KG (kg)</option>
+            <option value="pc">Piece (pc)</option>
+          </select>
+        </div>
         <div class="form-group">
           <label class="form-label">Qty / Weight</label>
           <input id="looseQty" type="number" step="0.01" class="form-control" value="1" required />
@@ -546,9 +572,59 @@ function openLooseItemModal() {
   `);
 }
 
+function pickSavedLooseItem(productId) {
+  const p = state.cache.products.find(x => x.ProductID === productId);
+  if (!p) return;
+  const u = p.Unit || 'kg';
+  const rate = Number(p.SellingPrice) || 0;
+  isHandlingScan = true;
+  openModal(`${p.Name} (${fmtMoney(rate)} / ${u})`, `
+    <div style="font-size:12px;color:#64748b;margin-bottom:8px;">Available Stock: <strong>${p.CurrentStock} ${u}</strong></div>
+    ${u === 'kg' ? `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="setLooseWeightPreset(0.25, ${rate})">250g</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="setLooseWeightPreset(0.5, ${rate})">500g</button>
+        <button type="button" class="btn btn-sm btn-amber" onclick="setLooseWeightPreset(1, ${rate})">1 kg</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="setLooseWeightPreset(2, ${rate})">2 kg</button>
+      </div>
+    ` : ''}
+    <div class="form-group">
+      <label class="form-label">Enter Quantity (${u === 'kg' ? 'in KG' : 'Pieces'})</label>
+      <input id="savedLooseQtyInput" type="number" step="0.01" class="quick-price-input" value="1" oninput="updateLooseLivePricePreview(${rate})" autofocus />
+    </div>
+    <div id="looseLiveCalcPrice" style="text-align:center;font-size:16px;font-weight:900;color:#4d7c0f;margin-bottom:10px;">
+      Price: ${fmtMoney(rate)}
+    </div>
+    <button type="button" class="btn-amber-ok" onclick="confirmAddSavedLoose('${p.ProductID}')">OK — Add to Bill</button>
+  `);
+}
+
+function setLooseWeightPreset(wt, rate) {
+  const inp = document.getElementById('savedLooseQtyInput');
+  if (inp) inp.value = wt;
+  updateLooseLivePricePreview(rate);
+}
+
+function updateLooseLivePricePreview(rate) {
+  const q = Number(document.getElementById('savedLooseQtyInput')?.value || 0);
+  const lbl = document.getElementById('looseLiveCalcPrice');
+  if (lbl) lbl.textContent = `Price: ${fmtMoney(+(q * rate).toFixed(2))}`;
+}
+
+function confirmAddSavedLoose(productId) {
+  const q = Number(document.getElementById('savedLooseQtyInput')?.value || 0);
+  if (q <= 0) { showToast('Enter valid quantity', 'error'); return; }
+  if (addToPosCart(productId, q)) {
+    playScanBeep();
+    closeModal();
+    renderLiveBillList();
+  }
+}
+
 function submitLooseItem(e) {
   e.preventDefault();
   const name = document.getElementById('looseName').value.trim();
+  const unit = document.getElementById('looseUnit').value || 'kg';
   const qty = Number(document.getElementById('looseQty').value) || 1;
   const totalPrice = Number(document.getElementById('loosePrice').value) || 0;
   if (!name || totalPrice <= 0) return;
@@ -558,6 +634,7 @@ function submitLooseItem(e) {
     barcode: '',
     sku: 'LOOSE',
     name: name,
+    unit: unit,
     qty: qty,
     price: +(totalPrice / qty).toFixed(2),
     discount: 0,
@@ -611,7 +688,7 @@ function renderLiveBillList() {
           ${imgUrl ? `<img src="${escapeHtml(imgUrl)}" alt="" onerror="this.parentElement.textContent='🛍️'" />` : '🛍️'}
         </div>
         <div class="bill-row-name">${escapeHtml(it.name)}</div>
-        <div class="bill-row-qty" onclick="openEditBillRowModal(${idx})">${it.qty} pc</div>
+        <div class="bill-row-qty" onclick="openEditBillRowModal(${idx})">${it.qty} ${escapeHtml(it.unit || 'pc')}</div>
         <div class="bill-row-price">${fmtMoney(lineTotal)}</div>
         <button class="bill-row-act" title="Edit Qty/Price" onclick="openEditBillRowModal(${idx})">✏️</button>
         <button class="bill-row-act" title="Remove" onclick="removeSplitCartRow(${idx})">🗑️</button>
@@ -626,7 +703,7 @@ function openEditBillRowModal(idx) {
   openModal(`Edit: ${it.name}`, `
     <div class="grid-2">
       <div class="form-group">
-        <label class="form-label">Quantity (pc)</label>
+        <label class="form-label">Quantity (${escapeHtml(it.unit || 'pc')})</label>
         <input id="editRowQty" type="number" step="0.01" class="form-control" value="${it.qty}" />
       </div>
       <div class="form-group">
@@ -639,13 +716,24 @@ function openEditBillRowModal(idx) {
 }
 
 function saveEditBillRow(idx) {
+  const it = state.posCart[idx];
+  if (!it) return;
   const q = Number(document.getElementById('editRowQty').value) || 0;
   const p = Number(document.getElementById('editRowPrice').value) || 0;
+
   if (q <= 0) {
     state.posCart.splice(idx, 1);
   } else {
-    state.posCart[idx].qty = q;
-    state.posCart[idx].price = p;
+    const prod = state.cache.products.find(x => x.ProductID === it.productId);
+    if (prod) {
+      const maxStock = Number(prod.CurrentStock) || 0;
+      if (q > maxStock) {
+        showToast(`Cannot sell ${q} ${prod.Unit || 'pc'}! Only ${maxStock} ${prod.Unit || 'pc'} in stock.`, 'error');
+        return;
+      }
+    }
+    it.qty = q;
+    it.price = p;
   }
   saveCartState();
   closeModal();

@@ -507,25 +507,37 @@ function calcCartGrandTotal() {
   return +tot.toFixed(2);
 }
 
-function addToPosCart(productId) {
+function addToPosCart(productId, addQty = 1) {
   const prod = state.cache.products.find(p => p.ProductID === productId);
-  if (!prod) return;
+  if (!prod) return false;
+  const availStock = Number(prod.CurrentStock) || 0;
+  if (availStock <= 0) {
+    showToast(`Out of stock: ${prod.Name} (0 available)`, 'error');
+    return false;
+  }
   const existing = state.posCart.find(c => c.productId === productId);
+  const currentInCart = existing ? Number(existing.qty) : 0;
+  if (currentInCart + addQty > availStock) {
+    showToast(`Only ${availStock} ${prod.Unit || 'pc'} available for ${prod.Name}!`, 'error');
+    return false;
+  }
   if (existing) {
-    existing.qty += 1;
+    existing.qty = +(currentInCart + addQty).toFixed(3);
   } else {
     state.posCart.push({
       productId: prod.ProductID,
       barcode: prod.Barcode || '',
       sku: prod.SKU || '',
       name: prod.Name,
-      qty: 1,
+      unit: prod.Unit || 'pc',
+      qty: addQty,
       price: Number(prod.SellingPrice) || 0,
       discount: 0,
       gstRate: Number(prod.GSTRate) || 0
     });
   }
   saveCartState();
+  return true;
 }
 
 // Local-First Instant Product Save (Updates localStorage immediately + queues Google Sheets sync)
@@ -881,4 +893,225 @@ async function lookupProductByBarcodeOnline(barcode) {
 function openGoogleBarcodeSearch(barcode) {
   const q = encodeURIComponent(`"${barcode}" product name price`);
   window.open(`https://www.google.com/search?q=${q}`, '_blank', 'noopener');
+}
+
+// ============================================================================
+// AUTOMATIC BACKGROUND PHOTO FILLER FOR ALL EXISTING PRODUCTS + CAMERA/GALLERY
+// ============================================================================
+let _isBackfillingPhotos = false;
+async function autoBackfillMissingProductPhotos(onEachUpdated = null) {
+  if (_isBackfillingPhotos || !state.cache.products.length) return;
+  const missing = state.cache.products.filter(p => !p.ImageURL && !p._photoSearched);
+  if (!missing.length) return;
+
+  _isBackfillingPhotos = true;
+  for (const prod of missing) {
+    prod._photoSearched = true;
+    try {
+      const info = await lookupProductByBarcodeOrNameOnline(prod.Barcode || '', prod.Name || '');
+      if (info && info.image) {
+        prod.ImageURL = info.image;
+        saveCache('products', state.cache.products);
+        if (!String(prod.ProductID).startsWith('LOCAL-')) {
+          enqueueBackgroundSync('updateProduct', Object.assign({}, prod, { ImageURL: info.image }));
+        }
+        if (typeof onEachUpdated === 'function') onEachUpdated();
+      }
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 350)); // Gentle pacing
+  }
+  _isBackfillingPhotos = false;
+}
+
+async function lookupProductByBarcodeOrNameOnline(barcode, name = '') {
+  const cleanCode = String(barcode || '').trim();
+  const cleanName = String(name || '').trim();
+
+  // 1. Direct Barcode Lookup first
+  if (cleanCode) {
+    const byCode = await lookupProductByBarcodeOnline(cleanCode);
+    if (byCode && byCode.found && byCode.image) return byCode;
+  }
+
+  // 2. OpenFoodFacts Name Search (Matches Indian biscuits, oils, masala, snacks by name!)
+  if (cleanName) {
+    try {
+      const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(cleanName)}&search_simple=1&action=process&json=1&page_size=4`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && Array.isArray(data.products) && data.products.length > 0) {
+          const hit = data.products.find(x => x.image_front_small_url || x.image_url);
+          if (hit) {
+            return {
+              found: true,
+              source: 'Product Photo Catalog',
+              name: cleanName,
+              image: hit.image_front_small_url || hit.image_front_url || hit.image_url || ''
+            };
+          }
+        }
+      }
+    } catch (e) {}
+
+    // 3. Backend Apps Script lookup by Name
+    try {
+      const gsRes = await apiCall('lookupBarcodeGoogle', { barcode: cleanCode, name: cleanName }, true);
+      if (gsRes && gsRes.success && gsRes.data && gsRes.data.image) {
+        return { found: true, source: 'Auto-Photo', name: cleanName, image: gsRes.data.image };
+      }
+    } catch (e) {}
+  }
+
+  return { found: false, name: cleanName, image: '' };
+}
+
+// Compress Camera/Gallery image to fast lightweight DataURL (for instant local display + Google Drive upload)
+function processSelectedProductPhoto(file) {
+  return new Promise((resolve) => {
+    if (!file) { resolve(null); return; }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 360;
+        let w = img.width, h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+          else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+        }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.78);
+        resolve({ base64: compressedBase64, fileName: file.name || 'product.jpg', mimeType: 'image/jpeg' });
+      };
+      img.onerror = () => resolve({ base64: ev.target.result, fileName: file.name, mimeType: file.type });
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+
+let _selectedPhotoPayload = null;
+
+function handleProductPhotoInput(inputEl, previewImgId) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  processSelectedProductPhoto(file).then(res => {
+    if (!res) return;
+    _selectedPhotoPayload = res;
+    const prev = document.getElementById(previewImgId);
+    if (prev) {
+      prev.innerHTML = `<img src="${res.base64}" style="width:100%;height:100%;object-fit:cover;" alt="Preview" />`;
+    }
+    showToast('Photo selected!', 'success');
+  });
+}
+
+async function autoFetchPhotoByNameInModal(nameInputId, barcodeInputId, previewImgId, hiddenUrlId) {
+  const nameVal = document.getElementById(nameInputId)?.value.trim() || '';
+  const codeVal = document.getElementById(barcodeInputId)?.value.trim() || '';
+  if (!nameVal && !codeVal) {
+    showToast('Enter product name or barcode first', 'info');
+    return;
+  }
+  showToast('Searching product photo...', 'info');
+  const info = await lookupProductByBarcodeOrNameOnline(codeVal, nameVal);
+  if (info && info.image) {
+    _selectedPhotoPayload = null;
+    const hid = document.getElementById(hiddenUrlId);
+    if (hid) hid.value = info.image;
+    const prev = document.getElementById(previewImgId);
+    if (prev) prev.innerHTML = `<img src="${escapeHtml(info.image)}" style="width:100%;height:100%;object-fit:contain;" />`;
+    showToast('Product photo found!', 'success');
+  } else {
+    showToast('No online photo found. Use Camera or Gallery below!', 'warning');
+  }
+}
+
+async function resolveFinalProductImageUrl(existingUrl) {
+  if (_selectedPhotoPayload && _selectedPhotoPayload.base64) {
+    const localPreviewUrl = _selectedPhotoPayload.base64;
+    const payloadToUpload = _selectedPhotoPayload;
+    _selectedPhotoPayload = null;
+    // Upload to Google Drive in background and return immediate preview URL
+    apiCall('uploadFile', payloadToUpload, true).then(upRes => {
+      if (upRes && upRes.success && upRes.data && upRes.data.url) {
+        // Update cached product with permanent Google Drive URL
+        const target = state.cache.products.find(p => p.ImageURL === localPreviewUrl);
+        if (target) {
+          target.ImageURL = upRes.data.url;
+          saveCache('products', state.cache.products);
+          if (!String(target.ProductID).startsWith('LOCAL-')) {
+            enqueueBackgroundSync('updateProduct', target);
+          }
+        }
+      }
+    });
+    return localPreviewUrl;
+  }
+  return existingUrl || '';
+}
+
+
+// ============================================================================
+// AUTO-GENERATED BARCODE FOR LOOSE PRODUCTS (21XXXXXX IN-STORE PREFIX)
+// ============================================================================
+function generateAutoLooseBarcode() {
+  // Generate unique 8-digit scannable numeric barcode starting with '21' (In-Store Loose Prefix)
+  let maxSeq = 100;
+  state.cache.products.forEach(p => {
+    const b = String(p.Barcode || '').trim();
+    if (/^21\d{6}$/.test(b)) {
+      const num = parseInt(b.slice(2), 10);
+      if (!isNaN(num) && num > maxSeq) maxSeq = num;
+    }
+  });
+  const nextCode = '21' + String(maxSeq + 1).padStart(6, '0');
+  return nextCode;
+}
+
+function renderBarcodeSvg(svgId, codeValue) {
+  const el = document.getElementById(svgId);
+  if (!el || !codeValue) return;
+  if (typeof JsBarcode !== 'undefined') {
+    try {
+      JsBarcode('#' + svgId, String(codeValue), {
+        format: 'CODE128',
+        lineColor: '#0f172a',
+        width: 2,
+        height: 48,
+        displayValue: true,
+        fontSize: 13,
+        margin: 4
+      });
+    } catch (e) {}
+  }
+}
+
+function printProductBarcodeLabel(productId) {
+  const p = state.cache.products.find(x => x.ProductID === productId);
+  if (!p) return;
+  const code = p.Barcode || p.SKU || p.ProductID;
+  const unitLbl = p.Unit === 'kg' ? '/ kg' : '/ pc';
+  const pa = document.getElementById('printArea');
+  if (!pa) return;
+
+  pa.innerHTML = `
+    <div style="width:54mm;padding:6px;text-align:center;font-family:sans-serif;border:1px dashed #999;margin:0 auto;">
+      <div style="font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+      <div style="font-size:14px;font-weight:900;margin:2px 0;">${fmtMoney(p.SellingPrice)} <span style="font-size:10px;font-weight:600;">${unitLbl}</span></div>
+      <svg id="printLabelBarcodeSvg"></svg>
+    </div>
+  `;
+  pa.classList.remove('hidden');
+  renderBarcodeSvg('printLabelBarcodeSvg', code);
+  setTimeout(() => {
+    window.print();
+    pa.classList.add('hidden');
+  }, 150);
 }

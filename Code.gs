@@ -1376,6 +1376,13 @@ function actionCreateSale_(payload, session) {
       || prodByBarcode[String(it.barcode || it.sku || '').trim().toLowerCase()]
       || prodByName[String(it.name || '').trim().toLowerCase()];
 
+    if (matchedProd) {
+      const avail = Number(matchedProd.CurrentStock) || 0;
+      if (qty > avail) {
+        throw new Error(`Insufficient stock for "${matchedProd.Name}": only ${avail} ${matchedProd.Unit || 'pc'} available.`);
+      }
+    }
+
     return {
       ProductID: matchedProd ? matchedProd.ProductID : (it.productId || ''),
       ProductName: it.name || (matchedProd ? matchedProd.Name : 'Item'),
@@ -2607,64 +2614,94 @@ function routeSuperAdmin_(action, payload, session) {
 }
 
 // ============================================================================
-// 17. ENHANCED MULTI-SOURCE & GOOGLE IMAGE BARCODE LOOKUP HELPER
+// 17. ENHANCED MULTI-SOURCE & AUTO PRODUCT PHOTO LOOKUP ENGINE (BARCODE + NAME)
 // ============================================================================
 function actionLookupBarcodeGoogle_(payload) {
   const barcode = String(payload.barcode || '').trim();
-  if (!barcode) return { success: false, message: 'Barcode required' };
+  const queryName = String(payload.name || '').trim();
+  if (!barcode && !queryName) return { success: false, message: 'Barcode or Name required' };
 
-  // 1. OpenFoodFacts Global + India API
+  // 1. OpenFoodFacts Exact Barcode API (Fastest & includes official front product photo)
+  if (barcode) {
+    try {
+      const offResp = UrlFetchApp.fetch(
+        'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(barcode) + '.json',
+        { muteHttpExceptions: true }
+      );
+      if (offResp.getResponseCode() === 200) {
+        const offJson = JSON.parse(offResp.getContentText());
+        if (offJson && offJson.status === 1 && offJson.product) {
+          const p = offJson.product;
+          const name = [p.brands, p.product_name || p.product_name_en, p.quantity]
+            .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+          const img = p.image_front_small_url || p.image_front_url || p.image_url || '';
+          if (name || img) {
+            return {
+              success: true,
+              message: 'OpenFoodFacts',
+              data: { name: name || queryName, brand: (p.brands || '').split(',')[0].trim(), category: 'Grocery', mrp: 0, image: img }
+            };
+          }
+        }
+      }
+    } catch (e) {}
+
+    // 2. UPCitemdb Public Lookup (Includes product images + MRP)
+    try {
+      const upcResp = UrlFetchApp.fetch(
+        'https://api.upcitemdb.com/prod/trial/lookup?upc=' + encodeURIComponent(barcode),
+        { muteHttpExceptions: true }
+      );
+      if (upcResp.getResponseCode() === 200) {
+        const upcJson = JSON.parse(upcResp.getContentText());
+        if (upcJson && upcJson.items && upcJson.items.length > 0) {
+          const item = upcJson.items[0];
+          const img = (item.images && item.images[0]) || '';
+          if (item.title || img) {
+            return {
+              success: true,
+              message: 'UPC Directory',
+              data: {
+                name: item.title || queryName,
+                brand: item.brand || '',
+                category: (item.category || 'Grocery').split('>').pop().trim(),
+                mrp: Number(item.lowest_recorded_price) || 0,
+                image: img
+              }
+            };
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  // 3. OpenFoodFacts Search by Product Name (Great for Indian brands like Anmol, Bisk Farm, Sunrise, Fortune!)
+  const searchTerm = queryName || barcode;
   try {
-    const offResp = UrlFetchApp.fetch(
-      'https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(barcode) + '.json',
-      { muteHttpExceptions: true }
-    );
-    if (offResp.getResponseCode() === 200) {
-      const offJson = JSON.parse(offResp.getContentText());
-      if (offJson && offJson.status === 1 && offJson.product) {
-        const p = offJson.product;
-        const name = [p.brands, p.product_name || p.product_name_en, p.quantity]
+    const searchUrl = 'https://world.openfoodfacts.org/cgi/search.pl?search_terms=' +
+      encodeURIComponent(searchTerm) + '&search_simple=1&action=process&json=1&page_size=5';
+    const sResp = UrlFetchApp.fetch(searchUrl, { muteHttpExceptions: true });
+    if (sResp.getResponseCode() === 200) {
+      const sJson = JSON.parse(sResp.getContentText());
+      if (sJson && Array.isArray(sJson.products) && sJson.products.length > 0) {
+        const withImg = sJson.products.find(x => x.image_front_small_url || x.image_url) || sJson.products[0];
+        const pName = [withImg.brands, withImg.product_name || withImg.product_name_en, withImg.quantity]
           .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
-        const img = p.image_front_small_url || p.image_front_url || p.image_url || '';
-        if (name) {
+        const pImg = withImg.image_front_small_url || withImg.image_front_url || withImg.image_url || '';
+        if (pImg || pName) {
           return {
             success: true,
-            message: 'OpenFoodFacts',
-            data: { name: name, brand: (p.brands || '').split(',')[0].trim(), category: 'General', mrp: 0, image: img }
+            message: 'Product Photo Matched',
+            data: { name: queryName || pName, brand: '', category: 'Grocery', mrp: 0, image: pImg }
           };
         }
       }
     }
   } catch (e) {}
 
-  // 2. UPCitemdb Public Lookup (Includes product images + MRP)
+  // 4. Web Search Fallback (DuckDuckGo HTML + Image URL extraction)
   try {
-    const upcResp = UrlFetchApp.fetch(
-      'https://api.upcitemdb.com/prod/trial/lookup?upc=' + encodeURIComponent(barcode),
-      { muteHttpExceptions: true }
-    );
-    if (upcResp.getResponseCode() === 200) {
-      const upcJson = JSON.parse(upcResp.getContentText());
-      if (upcJson && upcJson.items && upcJson.items.length > 0 && upcJson.items[0].title) {
-        const item = upcJson.items[0];
-        return {
-          success: true,
-          message: 'UPC Directory',
-          data: {
-            name: item.title,
-            brand: item.brand || '',
-            category: (item.category || 'General').split('>').pop().trim(),
-            mrp: Number(item.lowest_recorded_price) || 0,
-            image: (item.images && item.images[0]) || ''
-          }
-        };
-      }
-    }
-  } catch (e) {}
-
-  // 3. DuckDuckGo Web & Image Snippet Lookup (No CAPTCHA block)
-  try {
-    const ddgUrl = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent('"' + barcode + '"');
+    const ddgUrl = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(searchTerm);
     const ddgResp = UrlFetchApp.fetch(ddgUrl, {
       muteHttpExceptions: true,
       headers: {
@@ -2673,30 +2710,31 @@ function actionLookupBarcodeGoogle_(payload) {
     });
     const html = ddgResp.getContentText();
     const titleMatch = html.match(/<a[^>]*class="result__a"[^>]*>(.*?)<\/a>/i);
+    let cleanTitle = '';
     if (titleMatch && titleMatch[1]) {
-      let cleanTitle = titleMatch[1]
+      cleanTitle = titleMatch[1]
         .replace(/<[^>]+>/g, '')
         .replace(/&amp;/g, '&')
         .replace(/&quot;/g, '"')
         .replace(/&#39;/g, "'")
         .replace(/\s*[-|–]\s*(Amazon\.in|Flipkart|BigBasket|JioMart|Blinkit|Zepto|IndiaMART|Price|Buy Online).*$/i, '')
         .trim();
+    }
 
-      let mrp = 0;
-      const snippetMatch = html.match(/(?:₹|Rs\.?)\s*([0-9]{1,5}(?:\.[0-9]{1,2})?)/i);
-      if (snippetMatch && snippetMatch[1]) {
-        mrp = parseFloat(snippetMatch[1]) || 0;
-      }
+    let mrp = 0;
+    const snippetMatch = html.match(/(?:₹|Rs\.?)\s*([0-9]{1,5}(?:\.[0-9]{1,2})?)/i);
+    if (snippetMatch && snippetMatch[1]) {
+      mrp = parseFloat(snippetMatch[1]) || 0;
+    }
 
-      if (cleanTitle && cleanTitle.length > 2) {
-        return {
-          success: true,
-          message: 'Web Search Auto-Detect',
-          data: { name: cleanTitle, brand: '', category: 'General', mrp: mrp, image: '' }
-        };
-      }
+    if (cleanTitle && cleanTitle.length > 2) {
+      return {
+        success: true,
+        message: 'Web Auto-Detect',
+        data: { name: queryName || cleanTitle, brand: '', category: 'Grocery', mrp: mrp, image: '' }
+      };
     }
   } catch (e) {}
 
-  return { success: false, message: 'No match found online' };
+  return { success: false, message: 'No image found online' };
 }

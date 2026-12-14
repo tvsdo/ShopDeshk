@@ -6,6 +6,7 @@
 <title>ShopDeshk — Stock & Inventory</title>
 <link rel="stylesheet" href="styles.css" />
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 </head>
 <body>
 <div id="toastWrap" class="toast-wrap"></div>
@@ -59,6 +60,7 @@ let stockTxs = [];
 window.addEventListener('DOMContentLoaded', async () => {
   if (!initAppShell('stock')) return;
   await loadInventoryPage();
+  autoBackfillMissingProductPhotos(() => renderFilteredProducts());
   const params = new URLSearchParams(window.location.search);
   if (params.get('barcode')) {
     openProductModal(null, params.get('barcode'));
@@ -163,10 +165,13 @@ function renderFilteredProducts() {
     const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
     return `
       <div class="list-item">
-        <div style="flex:1;">
+        <div class="prod-thumb" style="width:52px;height:52px;margin-right:4px;">
+          ${p.ImageURL ? `<img src="${escapeHtml(p.ImageURL)}" alt="" onerror="this.parentElement.textContent='🛍️'" />` : '🛍️'}
+        </div>
+        <div style="flex:1;min-width:0;">
           <div class="list-title">${escapeHtml(p.Name)} ${isLow ? '<span class="badge badge-danger">LOW</span>' : ''}</div>
-          <div class="list-sub">Buy: ${fmtMoney(p.PurchasePrice)} | Sell: <strong>${fmtMoney(p.SellingPrice)}</strong> | GST: ${p.GSTRate}%</div>
-          <div class="list-sub">Barcode: ${escapeHtml(p.Barcode || p.SKU)} | Stock: <strong>${p.CurrentStock} ${escapeHtml(p.Unit)}</strong></div>
+          <div class="list-sub">Buy: ${fmtMoney(p.PurchasePrice)} | Sell: <strong>${fmtMoney(p.SellingPrice)}</strong></div>
+          <div class="list-sub">Barcode: ${escapeHtml(p.Barcode || p.SKU)} | Stock: <strong>${p.CurrentStock} ${escapeHtml(p.Unit || 'pc')}</strong></div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;">
           <button class="btn btn-sm btn-outline" onclick="openAdjustStockModal('${p.ProductID}', '${escapeHtml(p.Name)}')">± Stock</button>
@@ -179,6 +184,7 @@ function renderFilteredProducts() {
 }
 
 function openProductModal(prod = null, prefillBarcode = '', fetchedInfo = null) {
+  _selectedPhotoPayload = null;
   const isEdit = !!prod;
   const barcodeVal = isEdit ? (prod.Barcode || '') : (prefillBarcode || '');
   const fName = isEdit ? prod.Name : (fetchedInfo?.name || '');
@@ -201,14 +207,28 @@ function openProductModal(prod = null, prefillBarcode = '', fetchedInfo = null) 
       <input type="hidden" id="pBarcode" value="${escapeHtml(barcodeVal)}" />
 
       <!-- Top Image + Product Name Box (Matches Image 1) -->
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
-        <div style="width:74px;height:74px;border-radius:14px;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
-          ${fImg ? `<img src="${escapeHtml(fImg)}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:30px;">🛍️</span>'}
+      <input type="hidden" id="pImgUrl" value="${escapeHtml(fImg)}" />
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <div id="pPhotoPreview" style="width:78px;height:78px;border-radius:14px;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+          ${fImg ? `<img src="${escapeHtml(fImg)}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:32px;">🛍️</span>'}
         </div>
         <div style="flex:1;background:#f5f3e7;padding:8px 10px;border-radius:12px;">
           <div style="font-size:11px;font-weight:700;color:#78716c;margin-bottom:4px;">Product name *</div>
-          <input id="pName" class="form-control" style="background:#fff;font-weight:700;" required value="${escapeHtml(fName)}" placeholder="e.g. Classic Salted Potato Chips" autofocus />
+          <input id="pName" class="form-control" style="background:#fff;font-weight:700;" required value="${escapeHtml(fName)}" placeholder="e.g. Anmol Marie Plus" autofocus />
         </div>
+      </div>
+
+      <!-- 2 PHOTO OPTIONS: CAMERA & GALLERY + AUTO-FIND -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px;">
+        <label class="btn btn-sm btn-outline" style="cursor:pointer;margin:0;">
+          📷 Camera
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleProductPhotoInput(this, 'pPhotoPreview')" />
+        </label>
+        <label class="btn btn-sm btn-outline" style="cursor:pointer;margin:0;">
+          🖼️ Gallery
+          <input type="file" accept="image/*" class="hidden" onchange="handleProductPhotoInput(this, 'pPhotoPreview')" />
+        </label>
+        <button type="button" class="btn btn-sm btn-outline" onclick="autoFetchPhotoByNameInModal('pName','pBarcode','pPhotoPreview','pImgUrl')">✨ Auto Photo</button>
       </div>
 
       <!-- Field 1: Buying price of 1 Piece (₹) -->
@@ -245,7 +265,7 @@ function openProductModal(prod = null, prefillBarcode = '', fetchedInfo = null) 
   `);
 }
 
-function submitClean4FieldProduct(e, productId, presetImg = '') {
+async function submitClean4FieldProduct(e, productId, presetImg = '') {
   e.preventDefault();
   const name = document.getElementById('pName').value.trim();
   const barcode = document.getElementById('pBarcode').value.trim();
@@ -253,6 +273,8 @@ function submitClean4FieldProduct(e, productId, presetImg = '') {
   const sell = Number(document.getElementById('pSell').value) || 0;
   const stock = Number(document.getElementById('pStock').value) || 0;
   const cat = document.getElementById('pCat').value || 'Grocery';
+  const currentUrl = document.getElementById('pImgUrl')?.value || presetImg;
+  const finalImgUrl = await resolveFinalProductImageUrl(currentUrl);
 
   if (productId) {
     const idx = state.cache.products.findIndex(p => p.ProductID === productId);
@@ -261,11 +283,12 @@ function submitClean4FieldProduct(e, productId, presetImg = '') {
       state.cache.products[idx].PurchasePrice = buy;
       state.cache.products[idx].SellingPrice = sell;
       state.cache.products[idx].Category = cat;
+      state.cache.products[idx].ImageURL = finalImgUrl;
       saveCache('products', state.cache.products);
     }
     enqueueBackgroundSync('updateProduct', {
       ProductID: productId, Name: name, Barcode: barcode, SKU: barcode,
-      Category: cat, Unit: 'pc', PurchasePrice: buy, SellingPrice: sell, MRP: sell, MinStock: 5, GSTRate: 0, ImageURL: presetImg
+      Category: cat, Unit: 'pc', PurchasePrice: buy, SellingPrice: sell, MRP: sell, MinStock: 5, GSTRate: 0, ImageURL: finalImgUrl
     });
     showToast('Product updated!', 'success');
   } else {
@@ -282,7 +305,7 @@ function submitClean4FieldProduct(e, productId, presetImg = '') {
       OpeningStock: stock,
       MinStock: 5,
       GSTRate: 0,
-      ImageURL: presetImg || ''
+      ImageURL: finalImgUrl || ''
     });
     showToast('Stock added!', 'success');
   }

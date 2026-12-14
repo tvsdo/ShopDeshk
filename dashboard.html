@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="styles.css" />
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
 </head>
 <body>
 <div id="toastWrap" class="toast-wrap"></div>
@@ -52,13 +53,15 @@
   </div>
 </div>
 
+<div id="printArea" class="hidden"></div>
 <script src="app.js"></script>
 <script>
 let homeLowStockOnly = false;
 
 window.addEventListener('DOMContentLoaded', () => {
-  if (!initAppShell('dashboard', () => renderMyShopHome())) return;
+  if (!initAppShell('dashboard', () => { renderMyShopHome(); autoBackfillMissingProductPhotos(() => renderHomeProductsOnly()); })) return;
   renderMyShopHome();
+  autoBackfillMissingProductPhotos(() => renderHomeProductsOnly());
 });
 
 function renderMyShopHome() {
@@ -78,6 +81,7 @@ function renderMyShopHome() {
       <div class="scan-search-row">
         <input id="homeSearchInput" class="form-control" style="margin:0;" placeholder="Search barcode or item name..." oninput="renderHomeProductsOnly()" onkeydown="handleHomeStockSearchEnter(event)" />
         <button class="scan-icon-btn" title="Scan Barcode" onclick="startHomeScanToStock()">📷</button>
+        <button class="scan-icon-btn" style="width:auto;padding:0 11px;font-size:12px;font-weight:800;background:#fef3c7;border-color:#f59e0b;color:#92400e;" title="Add Loose Item (pc / kg)" onclick="openHomeLooseProductModal()">⚖️ Loose</button>
       </div>
 
       <button class="btn-scan-cta" onclick="startHomeScanToStock()">
@@ -210,11 +214,23 @@ function openProductTouchSheet(productId) {
       </div>
     </div>
 
+    ${p.Barcode ? `
+      <div style="text-align:center;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:8px;margin-bottom:12px;">
+        <svg id="touchSheetBarcodeSvg"></svg>
+        <div>
+          <button type="button" class="btn btn-sm btn-outline" style="margin-top:4px;" onclick="printProductBarcodeLabel('${p.ProductID}')">🖨️ Print Barcode Sticker</button>
+        </div>
+      </div>
+    ` : ''}
+
     <div class="grid-2">
       <button class="btn btn-primary" onclick='openHomeGroceryProductModal(${JSON.stringify(p).replace(/'/g, "&#39;")})'>✏️ Edit Product</button>
       <button class="btn btn-danger" onclick="confirmDeleteHomeProduct('${p.ProductID}', '${escapeHtml(p.Name)}')">🗑️ Delete</button>
     </div>
   `);
+  if (p.Barcode) {
+    setTimeout(() => renderBarcodeSvg('touchSheetBarcodeSvg', p.Barcode), 60);
+  }
 }
 
 function applyHomeQuickStock(productId) {
@@ -248,6 +264,7 @@ function confirmDeleteHomeProduct(productId, name) {
 
 // 4-FIELD CLEAN GROCERY ADD / EDIT MODAL
 function openHomeGroceryProductModal(prod = null, prefillBarcode = '', fetchedInfo = null) {
+  _selectedPhotoPayload = null;
   const isEdit = !!prod;
   const barcodeVal = isEdit ? (prod.Barcode || '') : (prefillBarcode || '');
   const fName = isEdit ? prod.Name : (fetchedInfo?.name || '');
@@ -269,14 +286,28 @@ function openHomeGroceryProductModal(prod = null, prefillBarcode = '', fetchedIn
     <form onsubmit="submitHomeGroceryProduct(event, '${isEdit ? prod.ProductID : ''}', '${escapeHtml(fImg)}')">
       <input type="hidden" id="hgBarcode" value="${escapeHtml(barcodeVal)}" />
 
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
-        <div style="width:74px;height:74px;border-radius:14px;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
-          ${fImg ? `<img src="${escapeHtml(fImg)}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:30px;">🛍️</span>'}
+      <input type="hidden" id="hgImgUrl" value="${escapeHtml(fImg)}" />
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <div id="hgPhotoPreview" style="width:78px;height:78px;border-radius:14px;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+          ${fImg ? `<img src="${escapeHtml(fImg)}" style="width:100%;height:100%;object-fit:contain;" />` : '<span style="font-size:32px;">🛍️</span>'}
         </div>
         <div style="flex:1;background:#f5f3e7;padding:8px 10px;border-radius:12px;">
           <div style="font-size:11px;font-weight:700;color:#78716c;margin-bottom:4px;">Product name *</div>
-          <input id="hgName" class="form-control" style="background:#fff;font-weight:700;" required value="${escapeHtml(fName)}" placeholder="e.g. Classic Salted Potato Chips" autofocus />
+          <input id="hgName" class="form-control" style="background:#fff;font-weight:700;" required value="${escapeHtml(fName)}" placeholder="e.g. Anmol Marie Plus" autofocus />
         </div>
+      </div>
+
+      <!-- 2 PHOTO OPTIONS: CAMERA & GALLERY + AUTO-FIND -->
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px;">
+        <label class="btn btn-sm btn-outline" style="cursor:pointer;margin:0;">
+          📷 Camera
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleProductPhotoInput(this, 'hgPhotoPreview')" />
+        </label>
+        <label class="btn btn-sm btn-outline" style="cursor:pointer;margin:0;">
+          🖼️ Gallery
+          <input type="file" accept="image/*" class="hidden" onchange="handleProductPhotoInput(this, 'hgPhotoPreview')" />
+        </label>
+        <button type="button" class="btn btn-sm btn-outline" onclick="autoFetchPhotoByNameInModal('hgName','hgBarcode','hgPhotoPreview','hgImgUrl')">✨ Auto Photo</button>
       </div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
@@ -309,7 +340,7 @@ function openHomeGroceryProductModal(prod = null, prefillBarcode = '', fetchedIn
   `);
 }
 
-function submitHomeGroceryProduct(e, productId, presetImg = '') {
+async function submitHomeGroceryProduct(e, productId, presetImg = '') {
   e.preventDefault();
   const name = document.getElementById('hgName').value.trim();
   const barcode = document.getElementById('hgBarcode').value.trim();
@@ -317,6 +348,8 @@ function submitHomeGroceryProduct(e, productId, presetImg = '') {
   const sell = Number(document.getElementById('hgSell').value) || 0;
   const stock = Number(document.getElementById('hgStock').value) || 0;
   const cat = document.getElementById('hgCat').value || 'Grocery';
+  const currentUrl = document.getElementById('hgImgUrl')?.value || presetImg;
+  const finalImgUrl = await resolveFinalProductImageUrl(currentUrl);
 
   if (productId) {
     const idx = state.cache.products.findIndex(p => p.ProductID === productId);
@@ -327,11 +360,12 @@ function submitHomeGroceryProduct(e, productId, presetImg = '') {
       state.cache.products[idx].SellingPrice = sell;
       state.cache.products[idx].CurrentStock = stock;
       state.cache.products[idx].Category = cat;
+      state.cache.products[idx].ImageURL = finalImgUrl;
       saveCache('products', state.cache.products);
 
       enqueueBackgroundSync('updateProduct', {
         ProductID: productId, Name: name, Barcode: barcode, SKU: barcode,
-        Category: cat, Unit: 'pc', PurchasePrice: buy, SellingPrice: sell, MRP: sell, MinStock: 5, GSTRate: 0, ImageURL: presetImg
+        Category: cat, Unit: 'pc', PurchasePrice: buy, SellingPrice: sell, MRP: sell, MinStock: 5, GSTRate: 0, ImageURL: finalImgUrl
       });
       if (stock !== oldStock) {
         enqueueBackgroundSync('adjustStock', { ProductID: productId, qtyChange: stock - oldStock, note: 'Edited stock on Home' });
@@ -352,7 +386,7 @@ function submitHomeGroceryProduct(e, productId, presetImg = '') {
       OpeningStock: stock,
       MinStock: 5,
       GSTRate: 0,
-      ImageURL: presetImg || ''
+      ImageURL: finalImgUrl || ''
     });
     showToast('Product added to shop!', 'success');
   }
@@ -360,6 +394,104 @@ function submitHomeGroceryProduct(e, productId, presetImg = '') {
   closeModal();
   renderMyShopHome();
 }
+
+// LOOSE PRODUCT ADD MODAL ON HOME (SUPPORTS PIECE 'pc' & WEIGHT 'kg')
+function openHomeLooseProductModal() {
+  _selectedPhotoPayload = null;
+  openModal('⚖️ Add Loose Product (Piece / KG)', `
+    <form onsubmit="submitHomeLooseProduct(event)">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+        <div id="hlPhotoPreview" style="width:74px;height:74px;border-radius:14px;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;">
+          <span style="font-size:32px;">⚖️</span>
+        </div>
+        <div style="flex:1;background:#f5f3e7;padding:8px 10px;border-radius:12px;">
+          <div style="font-size:11px;font-weight:700;color:#78716c;margin-bottom:4px;">Loose Item Name *</div>
+          <input id="hlName" class="form-control" style="background:#fff;font-weight:700;" required placeholder="e.g. Loose Sugar / Dal / Egg" autofocus />
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
+        <label class="btn btn-sm btn-outline" style="cursor:pointer;margin:0;">
+          📷 Camera
+          <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleProductPhotoInput(this, 'hlPhotoPreview')" />
+        </label>
+        <label class="btn btn-sm btn-outline" style="cursor:pointer;margin:0;">
+          🖼️ Gallery
+          <input type="file" accept="image/*" class="hidden" onchange="handleProductPhotoInput(this, 'hlPhotoPreview')" />
+        </label>
+      </div>
+
+      <!-- Unit Selector: Piece (pc) vs KG (kg) -->
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span style="font-size:13px;font-weight:600;color:#334155;">Measure Unit (Piece / KG)</span>
+        <select id="hlUnit" class="form-control" style="width:130px;font-weight:800;" onchange="updateLooseUnitLabels()">
+          <option value="kg">KG (kg)</option>
+          <option value="pc">Piece (pc)</option>
+        </select>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span id="hlBuyLbl" style="font-size:13px;font-weight:600;color:#334155;">Buying price per 1 KG (₹)</span>
+        <input id="hlBuy" type="number" step="0.01" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" placeholder="00" />
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:10px;">
+        <span id="hlSellLbl" style="font-size:13px;font-weight:600;color:#334155;">Selling price per 1 KG (₹) *</span>
+        <input id="hlSell" type="number" step="0.01" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" required placeholder="00" />
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;margin-bottom:16px;">
+        <span id="hlStockLbl" style="font-size:13px;font-weight:600;color:#334155;">Available stock (in KG)</span>
+        <input id="hlStock" type="number" step="0.01" class="form-control" style="width:105px;text-align:center;font-weight:800;font-size:16px;" required placeholder="00" />
+      </div>
+
+      <button type="submit" style="width:100%;padding:14px;border-radius:12px;border:none;background:#ea8c00;color:#fff;font-size:16px;font-weight:800;cursor:pointer;">
+        Save Loose Item
+      </button>
+    </form>
+  `);
+}
+
+function updateLooseUnitLabels() {
+  const u = document.getElementById('hlUnit')?.value || 'kg';
+  const labelUnit = u === 'kg' ? '1 KG' : '1 Piece';
+  document.getElementById('hlBuyLbl').textContent = `Buying price per ${labelUnit} (₹)`;
+  document.getElementById('hlSellLbl').textContent = `Selling price per ${labelUnit} (₹) *`;
+  document.getElementById('hlStockLbl').textContent = `Available stock (in ${u.toUpperCase()})`;
+}
+
+async function submitHomeLooseProduct(e) {
+  e.preventDefault();
+  const name = document.getElementById('hlName').value.trim();
+  const unit = document.getElementById('hlUnit').value || 'kg';
+  const buy = Number(document.getElementById('hlBuy').value) || 0;
+  const sell = Number(document.getElementById('hlSell').value) || 0;
+  const stock = Number(document.getElementById('hlStock').value) || 0;
+  const finalImgUrl = await resolveFinalProductImageUrl('');
+  const autoBarcode = generateAutoLooseBarcode();
+
+  const created = saveProductLocalFirst({
+    Name: name,
+    Barcode: autoBarcode,
+    SKU: autoBarcode,
+    Category: 'Loose Grocery',
+    Brand: '',
+    Unit: unit,
+    PurchasePrice: buy,
+    SellingPrice: sell,
+    MRP: sell,
+    OpeningStock: stock,
+    MinStock: 2,
+    GSTRate: 0,
+    ImageURL: finalImgUrl || ''
+  });
+
+  closeModal();
+  renderMyShopHome();
+  showToast(`Loose Item Created! Auto Code: ${autoBarcode}`, 'success');
+  setTimeout(() => openProductTouchSheet(created.ProductID), 150);
+}
+
 </script>
 </body>
 </html>
