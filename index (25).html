@@ -1,0 +1,3884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ShopDeshk — Manage Your Shop. Grow Your Business.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* FinFlow Fintech Design System */
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-soft: #f8fafc;
+    --primary: #4f46e5;
+    --primary-dark: #3730a3;
+    --primary-soft: #eef2ff;
+    --accent: #06b6d4;
+    --grad-hero: linear-gradient(135deg, #1e1b4b 0%, #312e81 48%, #4f46e5 100%);
+    --grad-card: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    --grad-emerald: linear-gradient(135deg, #059669 0%, #10b981 100%);
+    --text: #0f172a;
+    --text-secondary: #475569;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --success: #10b981;
+    --success-bg: #d1fae5;
+    --danger: #ef4444;
+    --danger-bg: #fee2e2;
+    --warning: #f59e0b;
+    --warning-bg: #fef3c7;
+    --info: #3b82f6;
+    --info-bg: #dbeafe;
+    --radius-lg: 22px;
+    --radius-md: 16px;
+    --radius-sm: 12px;
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+    --shadow-float: 0 12px 32px rgba(79, 70, 229, 0.28);
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .hidden { display: none !important; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 12px 18px;
+    border-radius: var(--radius-sm);
+    border: none;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    text-decoration: none;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--grad-hero); color: #fff; box-shadow: 0 6px 16px rgba(79, 70, 229, 0.25); }
+  .btn-primary:hover { opacity: 0.95; }
+  .btn-outline { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+  .btn-outline:hover { background: var(--surface-soft); }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-amber { background: var(--warning); color: #fff; }
+  .btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; }
+  .btn-block { width: 100%; }
+
+  /* Form Controls */
+  .form-group { margin-bottom: 13px; }
+  .form-label { display: block; font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 5px; letter-spacing: 0.2px; }
+  .form-control {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+    font-weight: 500;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: 0.15s;
+  }
+  .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+  /* Cards & FinFlow Containers */
+  .card {
+    background: var(--surface);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    box-shadow: var(--shadow-sm);
+    border: 1px solid rgba(226, 232, 240, 0.85);
+    margin-bottom: 14px;
+  }
+
+  .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.2px; }
+  .badge-success { background: var(--success-bg); color: #065f46; }
+  .badge-danger { background: var(--danger-bg); color: #991b1b; }
+  .badge-warning { background: var(--warning-bg); color: #92400e; }
+  .badge-info { background: var(--info-bg); color: #1e40af; }
+
+  /* FinFlow Auth Screen */
+  .auth-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: radial-gradient(circle at top right, #4338ca 0%, #1e1b4b 45%, #090d16 100%);
+  }
+  .auth-card {
+    width: 100%;
+    max-width: 430px;
+    background: rgba(255, 255, 255, 0.98);
+    border-radius: 26px;
+    padding: 28px 22px;
+    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.35);
+  }
+  .brand-logo { display: flex; align-items: center; justify-content: center; gap: 11px; margin-bottom: 8px; }
+  .brand-icon {
+    width: 46px; height: 46px; border-radius: 14px;
+    background: var(--grad-hero); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 19px;
+    box-shadow: 0 8px 18px rgba(79, 70, 229, 0.35);
+  }
+  .brand-title { font-size: 25px; font-weight: 800; color: var(--text); letter-spacing: -0.6px; }
+  .brand-sub { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 20px; font-weight: 500; }
+  .auth-links { display: flex; justify-content: space-between; margin-top: 16px; font-size: 13px; }
+  .auth-links a { color: var(--primary); font-weight: 700; text-decoration: none; cursor: pointer; }
+
+  /* FinFlow App Shell & Curved Hero Header */
+  .app-shell {
+    max-width: 960px;
+    margin: 0 auto;
+    padding-bottom: 88px;
+    min-height: 100vh;
+    background: var(--bg);
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--grad-hero);
+    color: #fff;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 4px 20px rgba(30, 27, 75, 0.22);
+  }
+  .topbar-left { display: flex; align-items: center; gap: 11px; }
+  .topbar-logo {
+    width: 38px; height: 38px; border-radius: 12px;
+    background: rgba(255,255,255,0.16);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.22);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 16px;
+  }
+  .topbar-shop { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.2; }
+  .topbar-branch { font-size: 11px; opacity: 0.85; font-weight: 500; display: flex; align-items: center; gap: 4px; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; display: inline-block; }
+  .topbar-actions { display: flex; align-items: center; gap: 8px; }
+  .icon-btn {
+    position: relative; width: 38px; height: 38px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.14);
+    color: #fff; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .notif-dot {
+    position: absolute; top: -3px; right: -3px;
+    min-width: 18px; height: 18px; border-radius: 99px;
+    background: var(--danger); color: #fff; font-size: 10px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; padding: 0 4px;
+    border: 2px solid #312e81;
+  }
+
+  .main-content { padding: 14px; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
+  .section-title { font-size: 18px; font-weight: 800; color: var(--text); letter-spacing: -0.3px; }
+
+  /* FinFlow Hero Balance Card */
+  .finflow-hero-card {
+    background: var(--grad-hero);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    color: #fff;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-float);
+    position: relative;
+    overflow: hidden;
+  }
+  .finflow-hero-card::after {
+    content: "";
+    position: absolute;
+    right: -35px; top: -35px;
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+    pointer-events: none;
+  }
+  .hero-eyebrow { font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.82; font-weight: 700; }
+  .hero-amount { font-size: 30px; font-weight: 800; letter-spacing: -0.8px; margin: 4px 0 14px; }
+  .hero-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: rgba(255,255,255,0.12); border-radius: 14px; padding: 10px; backdrop-filter: blur(6px); }
+  .hero-pill-lbl { font-size: 10px; opacity: 0.8; font-weight: 600; }
+  .hero-pill-val { font-size: 13px; font-weight: 800; margin-top: 2px; }
+
+  /* FinFlow Metric Grid */
+  .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  @media (min-width: 680px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+  .kpi-card {
+    background: var(--surface);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .kpi-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .kpi-icon-pill { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .kpi-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .kpi-val { font-size: 18px; font-weight: 800; color: var(--text); letter-spacing: -0.3px; }
+
+  /* FinFlow Quick Actions */
+  .qa-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .qa-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: 0.15s;
+  }
+  .qa-btn:active { transform: scale(0.96); }
+  .qa-icon {
+    width: 40px; height: 40px; border-radius: 13px;
+    background: var(--primary-soft); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 700;
+  }
+  .qa-text { font-size: 11px; font-weight: 700; color: var(--text); text-align: center; }
+
+  /* FinFlow Smooth Bar Chart */
+  .chart-bars { display: flex; align-items: flex-end; gap: 10px; height: 140px; padding-top: 18px; border-bottom: 1px solid var(--border); }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+  .bar-fill {
+    width: 100%; max-width: 26px;
+    border-radius: 8px 8px 3px 3px;
+    background: linear-gradient(180deg, #6366f1 0%, #4338ca 100%);
+    transition: height 0.35s ease;
+    min-height: 6px;
+  }
+  .bar-lbl { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 6px; }
+
+  /* FinFlow Floating Bottom Navigation */
+  .bottom-nav {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 20px);
+    max-width: 940px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 20px;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    z-index: 45;
+    padding: 7px 4px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+  }
+  .nav-item {
+    border: none; background: none;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: var(--muted); font-size: 11px; font-weight: 600;
+    cursor: pointer; padding: 4px 0; border-radius: 12px;
+  }
+  .nav-item.active { color: var(--primary); font-weight: 800; }
+  .nav-item.active .nav-ico {
+    background: var(--primary-soft);
+    padding: 3px 12px;
+    border-radius: 99px;
+  }
+  .nav-ico { font-size: 17px; transition: 0.15s; }
+
+  /* More Menu Grid */
+  .more-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .more-tile {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 15px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    cursor: pointer; box-shadow: var(--shadow-sm);
+  }
+  .more-tile-ico { font-size: 22px; }
+  .more-tile-lbl { font-size: 12px; font-weight: 700; color: var(--text); text-align: center; }
+
+  /* Lists & Tables */
+  .list-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 13px 14px;
+    margin-bottom: 9px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow-sm);
+  }
+  .list-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .list-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: var(--surface-soft); font-weight: 700; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 7px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+  .tab-btn {
+    padding: 8px 14px; border-radius: 99px;
+    border: 1px solid var(--border); background: var(--surface);
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    cursor: pointer; white-space: nowrap;
+  }
+  .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  /* Modals, Toasts, Loader */
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(4px);
+    z-index: 60;
+    display: flex; align-items: flex-end; justify-content: center; padding: 10px;
+  }
+  @media (min-width: 600px) { .modal-backdrop { align-items: center; } }
+  .modal-box {
+    background: var(--surface);
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+    border-radius: 22px; padding: 20px;
+    box-shadow: 0 25px 55px rgba(0,0,0,0.32);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .modal-close { border: none; background: var(--surface-soft); width: 32px; height: 32px; border-radius: 10px; font-size: 16px; cursor: pointer; font-weight: 700; }
+
+  .toast-wrap { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 90; display: flex; flex-direction: column; gap: 6px; width: 92%; max-width: 400px; pointer-events: none; }
+  .toast { padding: 12px 16px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.22); }
+  .toast-success { background: #059669; }
+  .toast-error { background: #dc2626; }
+  .toast-info { background: #1e1b4b; }
+
+  .loader-overlay { position: fixed; inset: 0; background: rgba(244, 246, 251, 0.78); backdrop-filter: blur(4px); z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  .spinner { width: 40px; height: 40px; border: 4px solid #cbd5e1; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.75s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .empty-state { text-align: center; padding: 30px 14px; color: var(--muted); font-size: 13px; font-weight: 500; }
+
+  @media print {
+    body * { visibility: hidden; }
+    #printArea, #printArea * { visibility: visible; }
+    #printArea { position: absolute; left: 0; top: 0; width: 100%; background: #fff; padding: 10px; }
+  }
+
+  /* Vittakosh-Inspired Scan & Bill / Scan & Stock POS Bar */
+  .scan-hero-box {
+    background: #fffbeb;
+    border: 1.5px solid #fde68a;
+    border-radius: 18px;
+    padding: 12px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .scan-tabs-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .scan-tab {
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: center;
+  }
+  .scan-tab.active {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+  }
+  .scan-search-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .scan-icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: 1.5px solid #cbd5e1;
+    background: #fff;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .btn-scan-cta {
+    width: 100%;
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 6px 16px rgba(217, 119, 6, 0.28);
+  }
+  .btn-scan-cta:active { transform: scale(0.98); }
+  .prod-grid-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: 0.12s;
+  }
+  .prod-grid-card:active { background: var(--primary-soft); }
+  .prod-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .low-stock-pill {
+    position: fixed;
+    right: 14px;
+    bottom: 82px;
+    background: #fff;
+    border: 1.5px solid #fecaca;
+    color: #dc2626;
+    padding: 7px 12px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.12);
+    z-index: 41;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  #qrReaderBox {
+    width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #0f172a;
+    min-height: 240px;
+  }
+
+  /* Home Quick Scan & Express Bill Bar */
+  .home-quick-pos {
+    background: #ffffff;
+    border: 1.5px solid #c7d2fe;
+    border-radius: 18px;
+    padding: 13px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-md);
+  }
+  .home-quick-pos-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .home-scan-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .btn-express-scan {
+    background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 10px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 5px 14px rgba(217, 119, 6, 0.25);
+  }
+  .btn-express-bill {
+    background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 10px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: 0 5px 14px rgba(16, 185, 129, 0.25);
+  }
+  .home-mini-cart {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+  }
+  /* Thermal Print Specific CSS */
+  .thermal-receipt {
+    font-family: 'Courier New', Courier, monospace !important;
+    color: #000 !important;
+    background: #fff !important;
+    margin: 0 auto;
+    line-height: 1.35;
+  }
+  .thermal-58 { width: 54mm; max-width: 215px; font-size: 11px; }
+  .thermal-80 { width: 74mm; max-width: 295px; font-size: 12px; }
+  .thermal-divider { border-top: 1px dashed #000; margin: 5px 0; }
+  @media print {
+    @page { margin: 2mm; }
+    body * { visibility: hidden; }
+    #printArea, #printArea * { visibility: visible; }
+    #printArea {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      background: #fff !important;
+      color: #000 !important;
+      padding: 0;
+      margin: 0;
+    }
+  }
+
+  /* Custom Payment QR & Coffee Donation System */
+  .qr-pay-card {
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+    border: 1.5px solid #c7d2fe;
+    border-radius: 16px;
+    padding: 14px;
+    text-align: center;
+    margin: 12px 0;
+  }
+  .qr-canvas-box {
+    background: #fff;
+    padding: 10px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    margin: 8px auto;
+  }
+  .coffee-footer-banner {
+    background: linear-gradient(135deg, #451a03 0%, #78350f 55%, #b45309 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 16px;
+    margin: 16px 0 10px;
+    box-shadow: 0 10px 25px rgba(180, 83, 9, 0.25);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .coffee-qr-mini {
+    background: #fff;
+    padding: 6px;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .features-showcase-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-sm);
+  }
+  .feat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  @media (min-width: 640px) {
+    .feat-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+  .feat-pill-item {
+    background: var(--surface-soft);
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 9px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .feat-check {
+    color: #059669;
+    font-weight: 900;
+  }
+</style>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<div id="toastWrap" class="toast-wrap"></div>
+<div id="loader" class="loader-overlay hidden">
+  <div class="spinner"></div>
+  <div style="font-size:13px;font-weight:700;color:#1e1b4b;">Syncing with ShopDeshk Cloud...</div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- 1. AUTHENTICATION SCREENS (LOGIN, REGISTER, FORGOT, SUPER ADMIN)      -->
+<!-- ===================================================================== -->
+<div id="authSection" class="auth-wrap">
+  <!-- Login Card -->
+  <div id="loginCard" class="auth-card">
+    <div class="brand-logo">
+      <div class="brand-icon">SD</div>
+      <div class="brand-title">ShopDeshk</div>
+    </div>
+    <div class="brand-sub">Manage Your Shop. Grow Your Business.</div>
+
+    <div id="apiAlertBanner" class="card hidden" style="background:#fef3c7;border-color:#f59e0b;font-size:12px;">
+      <strong>Backend Endpoint:</strong> Configure your Apps Script Web App URL if needed.
+      <button class="btn btn-sm btn-amber btn-block" style="margin-top:6px;" onclick="openApiConfigModal()">Configure Web App URL</button>
+    </div>
+
+    <form onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label class="form-label">Mobile Number or Email</label>
+        <input id="loginIdentifier" class="form-control" type="text" placeholder="Enter mobile or email" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input id="loginPassword" class="form-control" type="password" placeholder="Enter password" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Login to ShopDeshk</button>
+    </form>
+
+    <div class="auth-links">
+      <a onclick="switchAuthCard('registerCard')">Create Account</a>
+      <a onclick="switchAuthCard('forgotCard')">Forgot Password?</a>
+    </div>
+    <div style="text-align:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;">
+      <a style="color:var(--muted);cursor:pointer;font-weight:600;" onclick="switchAuthCard('superAdminCard')">Platform Super Admin Console</a>
+    </div>
+
+    <!-- Free Forever Features Showcase on Landing/Login -->
+    <div style="margin-top:16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:16px;padding:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong style="font-size:12px;color:#1e1b4b;">✨ Included 100% Free in ShopDeshk</strong>
+        <span class="badge badge-success">FREE FOREVER</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:11px;color:#334155;font-weight:600;">
+        <div>✅ POS & Barcode Scanner</div>
+        <div>✅ 58mm/80mm Thermal Print</div>
+        <div>✅ Dynamic UPI Payment QR</div>
+        <div>✅ Digital Customer Khata</div>
+        <div>✅ Stock & Low-Stock Alerts</div>
+        <div>✅ 10 GST Invoice Designs</div>
+        <div>✅ Staff, Attendance & Salary</div>
+        <div>✅ Multi-Branch & Cash Book</div>
+      </div>
+      <div style="margin-top:10px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="font-size:11px;color:#78350f;font-weight:700;">☕ Love ShopDeshk? Support with a Coffee!</div>
+        <button type="button" class="btn btn-sm btn-amber" style="padding:5px 10px;font-size:11px;" onclick="openCoffeeDonationModal(false)">Donate ☕</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Registration Card -->
+  <div id="registerCard" class="auth-card hidden">
+    <div class="brand-logo">
+      <div class="brand-icon">SD</div>
+      <div class="brand-title">Create Shop Account</div>
+    </div>
+    <div class="brand-sub">Launch your FinFlow digital shop in 60 seconds</div>
+    <form onsubmit="handleRegister(event)">
+      <div class="form-group">
+        <label class="form-label">Business / Shop Name *</label>
+        <input id="regBizName" class="form-control" required placeholder="e.g. Laxmi General Store" />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Owner Name *</label>
+          <input id="regOwnerName" class="form-control" required placeholder="Full Name" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Business Type</label>
+          <select id="regBizType" class="form-control">
+            <option>Kirana / Grocery</option>
+            <option>Mobile & Electronics</option>
+            <option>Medical / Pharmacy</option>
+            <option>Garments & Footwear</option>
+            <option>Hardware & Electrical</option>
+            <option>Wholesale & Distribution</option>
+            <option>General Retail</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Mobile Number *</label>
+          <input id="regMobile" class="form-control" type="tel" required placeholder="10-digit mobile" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email (Optional)</label>
+          <input id="regEmail" class="form-control" type="email" placeholder="shop@email.com" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Create Password (min 6 chars) *</label>
+        <input id="regPassword" class="form-control" type="password" minlength="6" required placeholder="Strong password" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Shop Address</label>
+        <input id="regAddress" class="form-control" placeholder="Street / Market Area" />
+      </div>
+      <div class="grid-3">
+        <div class="form-group">
+          <label class="form-label">City</label>
+          <input id="regCity" class="form-control" placeholder="City" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <input id="regState" class="form-control" placeholder="State" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">PIN Code</label>
+          <input id="regPin" class="form-control" placeholder="PIN" />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Register & Launch Shop</button>
+    </form>
+    <div class="auth-links" style="justify-content:center;">
+      <a onclick="switchAuthCard('loginCard')">Already have an account? Login</a>
+    </div>
+  </div>
+
+  <!-- Forgot Password Card -->
+  <div id="forgotCard" class="auth-card hidden">
+    <div class="brand-title" style="text-align:center;margin-bottom:6px;">Recover Password</div>
+    <div class="brand-sub">Enter your registered mobile number or email</div>
+    <form onsubmit="handleForgotPassword(event)">
+      <div class="form-group">
+        <label class="form-label">Mobile or Email</label>
+        <input id="forgotIdentifier" class="form-control" required placeholder="Registered mobile/email" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Request Password Reset</button>
+    </form>
+    <div class="auth-links" style="justify-content:center;">
+      <a onclick="switchAuthCard('loginCard')">Back to Login</a>
+    </div>
+  </div>
+
+  <!-- Super Admin Login Card -->
+  <div id="superAdminCard" class="auth-card hidden">
+    <div class="brand-logo">
+      <div class="brand-icon" style="background:var(--grad-card);">SA</div>
+      <div class="brand-title">Super Admin</div>
+    </div>
+    <div class="brand-sub">ShopDeshk Platform Control Console</div>
+    <form onsubmit="handleSuperAdminLogin(event)">
+      <div class="form-group">
+        <label class="form-label">Admin Email</label>
+        <input id="saEmail" class="form-control" type="email" required placeholder="superadmin@shopdeshk.local" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Admin Password</label>
+        <input id="saPassword" class="form-control" type="password" required placeholder="Server-side admin password" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Access Admin Console</button>
+    </form>
+    <div class="auth-links" style="justify-content:center;">
+      <a onclick="switchAuthCard('loginCard')">Back to Shop Login</a>
+    </div>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- 2. MAIN BUSINESS APP SHELL                                            -->
+<!-- ===================================================================== -->
+<div id="appShell" class="app-shell hidden">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-logo">SD</div>
+      <div>
+        <div id="hdrShopName" class="topbar-shop">ShopDeshk</div>
+        <div class="topbar-branch"><span class="live-dot"></span> <span id="hdrBranchName">Main Branch</span></div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" title="Notifications" onclick="navigateTo('notifications')">
+        🔔 <span id="notifBadge" class="notif-dot hidden">0</span>
+      </button>
+      <button class="icon-btn" title="Profile & Branch" onclick="openProfileModal()">👤</button>
+    </div>
+  </header>
+
+  <main id="mainContainer" class="main-content"></main>
+
+  <nav class="bottom-nav">
+    <button class="nav-item active" data-tab="dashboard" onclick="navigateTo('dashboard')">
+      <span class="nav-ico">🏠</span><span>Home</span>
+    </button>
+    <button class="nav-item" data-tab="billing" onclick="navigateTo('billing')">
+      <span class="nav-ico">🧾</span><span>Billing</span>
+    </button>
+    <button class="nav-item" data-tab="stock" onclick="navigateTo('stock')">
+      <span class="nav-ico">📦</span><span>Stock</span>
+    </button>
+    <button class="nav-item" data-tab="khata" onclick="navigateTo('khata')">
+      <span class="nav-ico">📒</span><span>Khata</span>
+    </button>
+    <button class="nav-item" data-tab="more" onclick="navigateTo('more')">
+      <span class="nav-ico">☰</span><span>More</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ===================================================================== -->
+<!-- 3. SUPER ADMIN CONSOLE SHELL                                          -->
+<!-- ===================================================================== -->
+<div id="superAdminShell" class="app-shell hidden">
+  <header class="topbar" style="background:var(--grad-card);">
+    <div class="topbar-left">
+      <div class="topbar-logo">SA</div>
+      <div>
+        <div class="topbar-shop">ShopDeshk Super Admin</div>
+        <div class="topbar-branch">Multi-Tenant SaaS Control</div>
+      </div>
+    </div>
+    <button class="btn btn-sm btn-danger" onclick="logoutUser()">Logout</button>
+  </header>
+  <main id="saContainer" class="main-content"></main>
+</div>
+
+<!-- Generic Modal Container -->
+<div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="modalTitle" style="font-size:16px;">Modal</strong>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- Hidden Print Container -->
+<div id="printArea" class="hidden"></div>
+
+<script>
+// ============================================================================
+// CONFIGURATION & GLOBAL APPLICATION STATE
+// ============================================================================
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwRaHOQ5VHJwE9B-smBxtaUpURmvtoWXCYk0iYz3Etq7DrNCpXj7e2WArTX8aGrIdXG/exec';
+
+// Sync connected Web App URL into localStorage on load
+if (!localStorage.getItem('shopdeshk_api_url') || localStorage.getItem('shopdeshk_api_url').includes('YOUR_GOOGLE_APPS_SCRIPT')) {
+  localStorage.setItem('shopdeshk_api_url', DEFAULT_API_URL);
+}
+
+const state = {
+  apiUrl: localStorage.getItem('shopdeshk_api_url') || DEFAULT_API_URL,
+  token: sessionStorage.getItem('shopdeshk_token') || '',
+  user: JSON.parse(sessionStorage.getItem('shopdeshk_user') || 'null'),
+  business: JSON.parse(sessionStorage.getItem('shopdeshk_biz') || 'null'),
+  branch: JSON.parse(sessionStorage.getItem('shopdeshk_branch') || 'null'),
+  branches: JSON.parse(sessionStorage.getItem('shopdeshk_branches') || '[]'),
+  settings: {},
+  currentView: 'dashboard',
+  cache: {
+    products: [],
+    customers: [],
+    suppliers: [],
+    sales: [],
+    purchases: [],
+    expenses: [],
+    employees: [],
+    attendance: [],
+    salaries: [],
+    coupons: [],
+    notifications: []
+  },
+  posCart: []
+};
+
+const INVOICE_TEMPLATES = [
+  { id: 'TPL-01', name: 'FinFlow Indigo Pro', accent: '#4f46e5', style: 'clean' },
+  { id: 'TPL-02', name: 'Thermal 80mm Receipt', accent: '#0f172a', style: 'thermal' },
+  { id: 'TPL-03', name: 'Modern Corporate Blue', accent: '#1d4ed8', style: 'boxed' },
+  { id: 'TPL-04', name: 'Minimalist Monochrome', accent: '#334155', style: 'minimal' },
+  { id: 'TPL-05', name: 'Royal Emerald Ledger', accent: '#047857', style: 'striped' },
+  { id: 'TPL-06', name: 'Amber Wholesale Bill', accent: '#b45309', style: 'boxed' },
+  { id: 'TPL-07', name: 'Compact A5 Half-Page', accent: '#4338ca', style: 'compact' },
+  { id: 'TPL-08', name: 'Detailed Tax Breakdown', accent: '#0f766e', style: 'taxheavy' },
+  { id: 'TPL-09', name: 'Elegant Crimson Boutique', accent: '#be123c', style: 'clean' },
+  { id: 'TPL-10', name: 'Bold Vyapar Executive', accent: '#1e293b', style: 'striped' }
+];
+
+const EXPENSE_CATEGORIES = [
+  'Rent', 'Electricity', 'Internet', 'Salary', 'Transport',
+  'Marketing', 'Maintenance', 'Packaging', 'Miscellaneous'
+];
+
+
+// ============================================================================
+// CUSTOM PAYMENT QR ENGINE (DEFAULT: mobileandmoreshop@ibl) & COFFEE DONATION
+// ============================================================================
+const DEFAULT_MERCHANT_UPI = 'mobileandmoreshop@ibl';
+const COFFEE_DONATION_UPI = 'mobileandmoreshop@ibl';
+
+function getActiveMerchantUpi() {
+  return (state.settings && state.settings.merchant_upi_id && state.settings.merchant_upi_id.trim())
+    ? state.settings.merchant_upi_id.trim()
+    : DEFAULT_MERCHANT_UPI;
+}
+
+function buildUpiUri(upiId, payeeName, amount = 0, note = 'Bill Payment') {
+  const pa = encodeURIComponent(upiId || DEFAULT_MERCHANT_UPI);
+  const pn = encodeURIComponent(payeeName || 'ShopDeshk');
+  const tn = encodeURIComponent(note);
+  const am = Number(amount) > 0 ? `&am=${Number(amount).toFixed(2)}` : '';
+  return `upi://pay?pa=${pa}&pn=${pn}${am}&cu=INR&tn=${tn}`;
+}
+
+function renderUpiQrCode(elementId, upiId, payeeName, amount = 0, note = 'Payment', size = 140) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.innerHTML = '';
+  const upiString = buildUpiUri(upiId, payeeName, amount, note);
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(el, {
+      text: upiString,
+      width: size,
+      height: size,
+      colorDark: '#0f172a',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    el.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(upiString)}" width="${size}" height="${size}" alt="UPI QR" />`;
+  }
+}
+
+function trackBillAndCheckDonationPopup() {
+  let billCount = parseInt(localStorage.getItem('shopdeshk_bill_counter') || '0', 10) + 1;
+  localStorage.setItem('shopdeshk_bill_counter', String(billCount));
+  // Trigger Coffee Donation popup after 2nd bill, and every 3 bills thereafter (2, 5, 8...)
+  if (billCount === 2 || (billCount > 2 && (billCount - 2) % 3 === 0)) {
+    setTimeout(() => {
+      openCoffeeDonationModal(true);
+    }, 900);
+  }
+}
+
+function openCoffeeDonationModal(isAutoPrompt = false) {
+  openModal('☕ Donate for Coffee — Support ShopDeshk', `
+    <div style="text-align:center;">
+      <div style="font-size:34px;margin-bottom:4px;">☕💛</div>
+      <div style="font-size:16px;font-weight:800;color:#78350f;">
+        ${isAutoPrompt ? 'Enjoying Fast Billing on ShopDeshk?' : 'Buy the Developer a Coffee!'}
+      </div>
+      <p style="font-size:12px;color:var(--text-secondary);margin:6px 0 12px;line-height:1.45;">
+        ShopDeshk gives you POS, Barcode Scanner, Thermal Print, Khata & Inventory <strong>100% Free</strong>.
+        Your small coffee contribution keeps the servers running & new features coming!
+      </p>
+
+      <div style="display:flex;justify-content:center;gap:6px;margin-bottom:10px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="updateCoffeeQrAmount(29)">₹29</button>
+        <button type="button" class="btn btn-sm btn-amber" onclick="updateCoffeeQrAmount(49)">₹49 ☕</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="updateCoffeeQrAmount(99)">₹99</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="updateCoffeeQrAmount(0)">Any ₹</button>
+      </div>
+
+      <div class="qr-canvas-box">
+        <div id="modalCoffeeQrCanvas"></div>
+      </div>
+
+      <div style="font-size:12px;font-weight:800;color:var(--text);margin-top:4px;">
+        UPI ID: <span style="color:var(--primary);">${COFFEE_DONATION_UPI}</span>
+      </div>
+      <div id="coffeeQrAmtLabel" style="font-size:11px;color:var(--muted);margin-bottom:12px;">Scan with PhonePe, GPay, Paytm or BHIM</div>
+
+      <div class="grid-2">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Continue App →</button>
+        <a id="coffeeUpiDeepLink" class="btn btn-primary" href="${buildUpiUri(COFFEE_DONATION_UPI, 'ShopDeshk Coffee', 49, 'Donate for Coffee')}">Pay via UPI App</a>
+      </div>
+    </div>
+  `);
+
+  setTimeout(() => {
+    renderUpiQrCode('modalCoffeeQrCanvas', COFFEE_DONATION_UPI, 'ShopDeshk Coffee', 49, 'Donate for Coffee', 165);
+  }, 80);
+}
+
+function updateCoffeeQrAmount(amt) {
+  renderUpiQrCode('modalCoffeeQrCanvas', COFFEE_DONATION_UPI, 'ShopDeshk Coffee', amt, 'Donate for Coffee', 165);
+  const lbl = document.getElementById('coffeeQrAmtLabel');
+  if (lbl) lbl.textContent = amt > 0 ? `Selected Support Amount: ₹${amt}` : 'Scan & enter any amount in your UPI app';
+  const link = document.getElementById('coffeeUpiDeepLink');
+  if (link) link.href = buildUpiUri(COFFEE_DONATION_UPI, 'ShopDeshk Coffee', amt, 'Donate for Coffee');
+}
+
+// ============================================================================
+// CORE UI HELPERS (TOASTS, MODALS, CONFIRMATIONS, API CLIENT)
+// ============================================================================
+function showToast(msg, type = 'info') {
+  const wrap = document.getElementById('toastWrap');
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.remove(); }, 3400);
+}
+
+function setLoading(flag) {
+  document.getElementById('loader').classList.toggle('hidden', !flag);
+}
+
+function openModal(title, html) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalBackdrop').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.add('hidden');
+}
+
+function showConfirmDialog(title, message, onConfirm) {
+  openModal(title, `
+    <p style="font-size:14px;color:var(--text);margin-bottom:16px;">${escapeHtml(message)}</p>
+    <div class="grid-2">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button id="confirmYesBtn" class="btn btn-danger">Confirm</button>
+    </div>
+  `);
+  document.getElementById('confirmYesBtn').onclick = () => {
+    closeModal();
+    onConfirm();
+  };
+}
+
+function escapeHtml(str) {
+  return String(str === undefined || str === null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmtMoney(num) {
+  const cur = state.settings.currency_symbol || '₹';
+  return cur + (Number(num) || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+function openApiConfigModal() {
+  openModal('Backend API Endpoint', `
+    <div class="form-group">
+      <label class="form-label">Connected Google Apps Script Web App URL</label>
+      <input id="cfgApiInput" class="form-control" value="${escapeHtml(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec" />
+    </div>
+    <button class="btn btn-primary btn-block" onclick="saveApiUrl()">Save & Connect</button>
+  `);
+}
+
+function saveApiUrl() {
+  const val = document.getElementById('cfgApiInput').value.trim();
+  if (!val.startsWith('https://')) {
+    showToast('Please enter a valid HTTPS Web App URL.', 'error');
+    return;
+  }
+  state.apiUrl = val;
+  localStorage.setItem('shopdeshk_api_url', val);
+  document.getElementById('apiAlertBanner').classList.add('hidden');
+  closeModal();
+  showToast('Backend URL connected successfully.', 'success');
+}
+
+async function apiCall(action, data = {}, silent = false) {
+  if (!state.apiUrl || !state.apiUrl.startsWith('https://')) {
+    document.getElementById('apiAlertBanner').classList.remove('hidden');
+    showToast('Please configure your Apps Script Web App URL first.', 'error');
+    return { success: false, message: 'API URL not configured.' };
+  }
+
+  if (!silent) setLoading(true);
+  try {
+    const payload = Object.assign({}, data, { action, token: state.token });
+    const bodyStr = JSON.stringify(payload);
+    let text = '';
+
+    try {
+      // Primary: CORS-safe POST with explicit redirect follow for Google Apps Script
+      const res = await fetch(state.apiUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: bodyStr
+      });
+      text = await res.text();
+    } catch (postErr) {
+      // Fallback: GET request if browser/iframe blocks POST redirect
+      if (bodyStr.length < 3500) {
+        const qs = new URLSearchParams();
+        Object.keys(payload).forEach(k => {
+          const v = payload[k];
+          qs.append(k, (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? ''));
+        });
+        const getRes = await fetch(`${state.apiUrl}?${qs.toString()}`, {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        text = await getRes.text();
+      } else {
+        throw postErr;
+      }
+    }
+
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (parseErr) {
+      throw new Error('Server returned HTML instead of JSON. Ensure Apps Script is deployed as Web App with "Who has access: Anyone".');
+    }
+
+    if (!silent) setLoading(false);
+
+    if (json.code === 'UNAUTHORIZED') {
+      showToast('Session expired. Please log in again.', 'error');
+      clearSessionAndShowLogin();
+      return json;
+    }
+    return json;
+  } catch (err) {
+    if (!silent) setLoading(false);
+    console.error('ShopDeshk API Error:', err);
+    showToast(err.message || 'Unable to connect. Please try again.', 'error');
+    return { success: false, message: err.message || 'Unable to connect. Please try again.' };
+  }
+}
+
+// ============================================================================
+// AUTHENTICATION HANDLERS
+// ============================================================================
+function switchAuthCard(cardId) {
+  ['loginCard', 'registerCard', 'forgotCard', 'superAdminCard'].forEach(id => {
+    document.getElementById(id).classList.toggle('hidden', id !== cardId);
+  });
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const identifier = document.getElementById('loginIdentifier').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  const res = await apiCall('login', { identifier, password });
+  if (!res.success) {
+    showToast(res.message || 'Login failed', 'error');
+    return;
+  }
+  persistSession(res.data);
+  showToast(res.message, 'success');
+  launchApp();
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const payload = {
+    businessName: document.getElementById('regBizName').value.trim(),
+    ownerName: document.getElementById('regOwnerName').value.trim(),
+    businessType: document.getElementById('regBizType').value,
+    mobile: document.getElementById('regMobile').value.trim(),
+    email: document.getElementById('regEmail').value.trim(),
+    password: document.getElementById('regPassword').value,
+    address: document.getElementById('regAddress').value.trim(),
+    city: document.getElementById('regCity').value.trim(),
+    state: document.getElementById('regState').value.trim(),
+    pinCode: document.getElementById('regPin').value.trim()
+  };
+  const res = await apiCall('register', payload);
+  if (!res.success) {
+    showToast(res.message || 'Registration failed', 'error');
+    return;
+  }
+  persistSession(res.data);
+  showToast('Welcome to ShopDeshk!', 'success');
+  launchApp();
+}
+
+async function handleForgotPassword(e) {
+  e.preventDefault();
+  const identifier = document.getElementById('forgotIdentifier').value.trim();
+  const res = await apiCall('forgotPassword', { identifier });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) switchAuthCard('loginCard');
+}
+
+async function handleSuperAdminLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('saEmail').value.trim();
+  const password = document.getElementById('saPassword').value;
+  const res = await apiCall('superAdminLogin', { email, password });
+  if (!res.success) {
+    showToast(res.message || 'Invalid Super Admin login', 'error');
+    return;
+  }
+  state.token = res.data.token;
+  state.user = { role: 'SUPER_ADMIN', email: res.data.email };
+  sessionStorage.setItem('shopdeshk_token', state.token);
+  sessionStorage.setItem('shopdeshk_user', JSON.stringify(state.user));
+  launchSuperAdmin();
+}
+
+function persistSession(data) {
+  state.token = data.token;
+  state.user = data.user;
+  state.business = data.business;
+  state.branch = data.branch;
+  state.branches = data.branches || [data.branch];
+
+  sessionStorage.setItem('shopdeshk_token', state.token);
+  sessionStorage.setItem('shopdeshk_user', JSON.stringify(state.user));
+  sessionStorage.setItem('shopdeshk_biz', JSON.stringify(state.business));
+  sessionStorage.setItem('shopdeshk_branch', JSON.stringify(state.branch));
+  sessionStorage.setItem('shopdeshk_branches', JSON.stringify(state.branches));
+}
+
+async function logoutUser() {
+  await apiCall('logout', {}, true);
+  clearSessionAndShowLogin();
+  showToast('Logged out successfully.', 'info');
+}
+
+function clearSessionAndShowLogin() {
+  state.token = '';
+  state.user = null;
+  sessionStorage.clear();
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('superAdminShell').classList.add('hidden');
+  document.getElementById('authSection').classList.remove('hidden');
+  switchAuthCard('loginCard');
+}
+
+// ============================================================================
+// APP INITIALIZATION & ROUTING
+// ============================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  if (state.token && state.user) {
+    if (state.user.role === 'SUPER_ADMIN') launchSuperAdmin();
+    else launchApp();
+  }
+});
+
+async function launchApp() {
+  document.getElementById('authSection').classList.add('hidden');
+  document.getElementById('superAdminShell').classList.add('hidden');
+  document.getElementById('appShell').classList.remove('hidden');
+
+  document.getElementById('hdrShopName').textContent = state.business ? state.business.BusinessName : 'ShopDeshk';
+  document.getElementById('hdrBranchName').textContent = state.branch ? state.branch.BranchName : 'Main Branch';
+
+  const setRes = await apiCall('getSettings', {}, true);
+  if (setRes.success && setRes.data) {
+    state.settings = setRes.data;
+    if (setRes.data.business) state.business = setRes.data.business;
+  }
+  navigateTo('dashboard');
+}
+
+let _navUsageCount = 0;
+function navigateTo(view) {
+  state.currentView = view;
+  _navUsageCount += 1;
+  if (_navUsageCount > 0 && _navUsageCount % 12 === 0) {
+    setTimeout(() => openCoffeeDonationModal(true), 600);
+  }
+  const mainTabs = ['dashboard', 'billing', 'stock', 'khata', 'more'];
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    const t = btn.getAttribute('data-tab');
+    btn.classList.toggle('active', mainTabs.includes(view) ? t === view : t === 'more');
+  });
+
+  const views = {
+    dashboard: renderDashboard,
+    billing: renderBillingPOS,
+    stock: renderStockInventory,
+    khata: renderKhataModule,
+    more: renderMoreMenu,
+    sales: renderSalesHistory,
+    purchases: renderPurchasesModule,
+    customers: renderCustomersModule,
+    suppliers: renderSuppliersModule,
+    expenses: renderExpensesModule,
+    cash: renderCashBookModule,
+    staff: renderStaffModule,
+    attendance: renderAttendanceModule,
+    salary: renderSalaryModule,
+    reports: renderReportsModule,
+    coupons: renderCouponsModule,
+    returns: renderReturnsModule,
+    branches: renderBranchesModule,
+    users: renderUsersModule,
+    settings: renderSettingsModule,
+    notifications: renderNotificationsModule,
+    auditlogs: renderAuditLogsModule
+  };
+
+  if (views[view]) views[view]();
+}
+
+// ============================================================================
+// 1. FINFLOW DASHBOARD VIEW (WITH HOME QUICK SCANNER & EXPRESS BILL)
+// ============================================================================
+async function renderDashboard() {
+  const container = document.getElementById('mainContainer');
+  container.innerHTML = `<div class="empty-state">Loading FinFlow analytics...</div>`;
+
+  // Preload products silently so Home barcode scanner works immediately
+  if (!state.cache.products.length) {
+    apiCall('getProducts', {}, true).then(pRes => {
+      if (pRes.success) state.cache.products = pRes.data || [];
+    });
+  }
+
+  const res = await apiCall('getDashboard', { branchId: state.branch ? state.branch.BranchID : 'ALL' });
+  if (!res.success) {
+    container.innerHTML = `<div class="card">${escapeHtml(res.message)}</div>`;
+    return;
+  }
+
+  const m = res.data.metrics;
+  const unread = res.data.unreadNotifications || 0;
+  const badge = document.getElementById('notifBadge');
+  badge.textContent = unread;
+  badge.classList.toggle('hidden', unread === 0);
+
+  const last7 = res.data.charts.last7Days || [];
+  const max7 = Math.max(1, ...last7.map(d => d.sales));
+  const monthly = res.data.charts.monthly || [];
+
+  container.innerHTML = `
+    <!-- HOME EXPRESS BARCODE SCANNER & QUICK BILL WIDGET -->
+    <div class="home-quick-pos">
+      <div class="home-quick-pos-head">
+        <strong style="font-size:14px;color:var(--text);">⚡ Express Scan & Quick Bill</strong>
+        <span class="badge badge-info" id="homeCartCountBadge">${state.posCart.reduce((a,b)=>a+b.qty,0)} items</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <input id="homeQuickScanInput" class="form-control" style="padding:10px 12px;font-size:13px;" placeholder="Scan barcode or type product name..." oninput="filterHomeQuickSearch()" onkeydown="handleHomeBarcodeEnter(event)" />
+        <button class="btn btn-sm btn-outline" style="padding:0 12px;font-size:18px;" title="Camera Scan" onclick="openCameraBarcodeScanner('HOME_BILL')">📷</button>
+      </div>
+      <div id="homeQuickSuggestions" style="display:flex;gap:6px;overflow-x:auto;margin-top:6px;"></div>
+
+      <div class="home-scan-grid">
+        <button class="btn-express-scan" onclick="openCameraBarcodeScanner('HOME_BILL')">
+          <span>📷</span> <span>Quick Scan Item</span>
+        </button>
+        <button class="btn-express-bill" onclick="openExpressQuickBillModal()">
+          <span>🧾</span> <span>Quick Bill (${fmtMoney(calcCartGrandTotal())})</span>
+        </button>
+      </div>
+
+      <div id="homeMiniCartBox" class="home-mini-cart ${state.posCart.length ? '' : 'hidden'}"></div>
+    </div>
+
+    <!-- FinFlow Hero Cash & Liquidity Card -->
+    <div class="finflow-hero-card">
+      <div class="hero-eyebrow">Net Cash in Hand & Liquidity</div>
+      <div class="hero-amount">${fmtMoney(m.cashInHand)}</div>
+      <div class="hero-pills">
+        <div>
+          <div class="hero-pill-lbl">Today Sales</div>
+          <div class="hero-pill-val" style="color:#6ee7b7;">+${fmtMoney(m.todaySales)}</div>
+        </div>
+        <div>
+          <div class="hero-pill-lbl">Today Profit</div>
+          <div class="hero-pill-val" style="color:#fde68a;">${fmtMoney(m.todayProfit)}</div>
+        </div>
+        <div>
+          <div class="hero-pill-lbl">Today Expense</div>
+          <div class="hero-pill-val" style="color:#fca5a5;">-${fmtMoney(m.todayExpense)}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FinFlow KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Today's Purchase</span>
+          <span class="kpi-icon-pill" style="background:#eef2ff;color:#4f46e5;">📥</span>
+        </div>
+        <div class="kpi-val">${fmtMoney(m.todayPurchase)}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Customer Due</span>
+          <span class="kpi-icon-pill" style="background:#fef3c7;color:#d97706;">📒</span>
+        </div>
+        <div class="kpi-val" style="color:var(--warning);">${fmtMoney(m.customerDue)}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Supplier Due</span>
+          <span class="kpi-icon-pill" style="background:#fee2e2;color:#dc2626;">🏭</span>
+        </div>
+        <div class="kpi-val" style="color:var(--danger);">${fmtMoney(m.supplierDue)}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label">Stock Valuation</span>
+          <span class="kpi-icon-pill" style="background:#d1fae5;color:#059669;">📦</span>
+        </div>
+        <div class="kpi-val">${fmtMoney(m.stockValue)}</div>
+      </div>
+    </div>
+
+    <div class="section-title" style="font-size:14px;margin-bottom:10px;">Quick Actions</div>
+    <div class="qa-grid">
+      <div class="qa-btn" onclick="openExpressQuickBillModal()"><div class="qa-icon">⚡</div><div class="qa-text">Quick Bill</div></div>
+      <div class="qa-btn" onclick="navigateTo('billing')"><div class="qa-icon">🧾</div><div class="qa-text">Full POS</div></div>
+      <div class="qa-btn" onclick="navigateTo('purchases')"><div class="qa-icon">📥</div><div class="qa-text">Purchase</div></div>
+      <div class="qa-btn" onclick="navigateTo('customers')"><div class="qa-icon">👥</div><div class="qa-text">Customer</div></div>
+      <div class="qa-btn" onclick="openQuickPaymentModal()"><div class="qa-icon">💰</div><div class="qa-text">Payment</div></div>
+      <div class="qa-btn" onclick="navigateTo('expenses')"><div class="qa-icon">💸</div><div class="qa-text">Expense</div></div>
+      <div class="qa-btn" onclick="openProductModal()"><div class="qa-icon">📦</div><div class="qa-text">Product</div></div>
+      <div class="qa-btn" onclick="navigateTo('khata')"><div class="qa-icon">📒</div><div class="qa-text">Udhaar</div></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:14px;">7-Day Revenue Cashflow</strong>
+        <span class="badge badge-info">Last 7 Days</span>
+      </div>
+      <div class="chart-bars">
+        ${last7.map(d => `
+          <div class="bar-col">
+            <div style="font-size:9px;font-weight:700;color:var(--muted);margin-bottom:3px;">${d.sales > 0 ? Math.round(d.sales) : ''}</div>
+            <div class="bar-fill" style="height:${Math.round((d.sales / max7) * 90)}%;"></div>
+            <div class="bar-lbl">${escapeHtml(d.date)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px;display:block;margin-bottom:8px;">Monthly P&L Cashflow Statement</strong>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Month</th><th>Sales</th><th>Expense</th><th>Net Profit</th></tr></thead>
+          <tbody>
+            ${monthly.map(r => `
+              <tr>
+                <td><strong>${escapeHtml(r.month)}</strong></td>
+                <td>${fmtMoney(r.sales)}</td>
+                <td style="color:var(--danger);">${fmtMoney(r.expense)}</td>
+                <td style="color:${r.profit >= 0 ? 'var(--success)' : 'var(--danger)'};font-weight:800;">${fmtMoney(r.profit)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ALL FREE FEATURES INCLUDED IN SHOPDESHK -->
+    <div class="features-showcase-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:15px;color:var(--text);">🎁 All Features Included Free</strong>
+        <span class="badge badge-success">100% Free Plan</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px;">Everything you need to run your shop digitally — zero hidden charges:</div>
+      <div class="feat-grid">
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Camera Barcode POS</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> 58mm / 80mm Thermal Print</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Custom UPI QR on Bills</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> 10 GST Invoice Templates</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Customer & Supplier Khata</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> WhatsApp Bill & Reminders</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Live Stock & Low Alerts</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Cash Book & Expenses</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Staff, Attendance & Salary</div>
+        <div class="feat-pill-item"><span class="feat-check">✓</span> Multi-Branch & CSV Reports</div>
+      </div>
+    </div>
+
+    <!-- DONATE FOR COFFEE FOOTER BANNER WITH UPI QR -->
+    <div class="coffee-footer-banner">
+      <div style="flex:1;">
+        <div style="font-size:15px;font-weight:800;margin-bottom:4px;">☕ Donate for Coffee</div>
+        <div style="font-size:12px;opacity:0.9;line-height:1.4;margin-bottom:8px;">
+          ShopDeshk is built free for local shopkeepers. Scan the QR or tap below to buy us a coffee!
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm" style="background:#fff;color:#78350f;" onclick="openCoffeeDonationModal(false)">☕ Support ₹49 / ₹99</button>
+          <a class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;" href="upi://pay?pa=mobileandmoreshop@ibl&pn=ShopDeshk%20Coffee&cu=INR">Pay via UPI App</a>
+        </div>
+      </div>
+      <div class="coffee-qr-mini" onclick="openCoffeeDonationModal(false)" style="cursor:pointer;" title="Tap to enlarge Coffee QR">
+        <div id="homeCoffeeQrBox" style="width:74px;height:74px;"></div>
+      </div>
+    </div>
+  `;
+
+  renderHomeMiniCart();
+  setTimeout(() => {
+    renderUpiQrCode('homeCoffeeQrBox', 'mobileandmoreshop@ibl', 'ShopDeshk Coffee Support', 0, 'Support ShopDeshk Coffee', 74);
+  }, 80);
+}
+
+function calcCartGrandTotal() {
+  let tot = 0;
+  state.posCart.forEach(it => {
+    const base = it.qty * it.price;
+    tot += base + (base * (it.gstRate / 100));
+  });
+  return +tot.toFixed(2);
+}
+
+function handleHomeBarcodeEnter(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const code = e.target.value.trim();
+    if (!code) return;
+    processScannedBarcode(code, 'HOME_BILL');
+    e.target.value = '';
+    document.getElementById('homeQuickSuggestions').innerHTML = '';
+  }
+}
+
+function filterHomeQuickSearch() {
+  const q = (document.getElementById('homeQuickScanInput')?.value || '').trim().toLowerCase();
+  const box = document.getElementById('homeQuickSuggestions');
+  if (!box) return;
+  if (!q) { box.innerHTML = ''; return; }
+
+  const matches = state.cache.products.filter(p =>
+    String(p.Name).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q)
+  ).slice(0, 8);
+
+  box.innerHTML = matches.map(p => `
+    <div onclick="quickAddFromHome('${p.ProductID}')" style="min-width:125px;background:var(--primary-soft);border:1px solid #c7d2fe;border-radius:10px;padding:7px 9px;cursor:pointer;">
+      <div style="font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+      <div style="font-size:12px;font-weight:800;color:var(--primary);">${fmtMoney(p.SellingPrice)}</div>
+    </div>
+  `).join('');
+}
+
+function quickAddFromHome(productId) {
+  addToPosCart(productId);
+  playScanBeep();
+  const inp = document.getElementById('homeQuickScanInput');
+  if (inp) inp.value = '';
+  const box = document.getElementById('homeQuickSuggestions');
+  if (box) box.innerHTML = '';
+  renderHomeMiniCart();
+}
+
+function renderHomeMiniCart() {
+  const box = document.getElementById('homeMiniCartBox');
+  const countBadge = document.getElementById('homeCartCountBadge');
+  const totalQty = state.posCart.reduce((a, b) => a + b.qty, 0);
+  if (countBadge) countBadge.textContent = `${totalQty} items`;
+
+  // Update Quick Bill button text if on Home
+  const qbBtn = document.querySelector('.btn-express-bill');
+  if (qbBtn) qbBtn.innerHTML = `<span>🧾</span> <span>Quick Bill (${fmtMoney(calcCartGrandTotal())})</span>`;
+
+  if (!box) return;
+  if (!state.posCart.length) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div style="max-height:135px;overflow-y:auto;margin-bottom:8px;">
+      ${state.posCart.map((it, idx) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:12px;border-bottom:1px solid #f1f5f9;">
+          <span style="font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(it.name)}</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="btn btn-sm btn-outline" style="padding:2px 7px;" onclick="updateCartQty(${idx}, -1);renderHomeMiniCart()">-</button>
+            <strong>${it.qty}</strong>
+            <button class="btn btn-sm btn-outline" style="padding:2px 7px;" onclick="updateCartQty(${idx}, 1);renderHomeMiniCart()">+</button>
+            <strong style="min-width:48px;text-align:right;">${fmtMoney(it.qty * it.price)}</strong>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="grid-2">
+      <button class="btn btn-sm btn-outline" onclick="state.posCart=[];renderHomeMiniCart();">Clear</button>
+      <button class="btn btn-sm btn-primary" onclick="openExpressQuickBillModal()">Checkout & Thermal Print →</button>
+    </div>
+  `;
+}
+
+function openExpressQuickBillModal() {
+  const grand = calcCartGrandTotal();
+  openModal('⚡ Express 1-Tap Quick Bill', `
+    <div style="margin-bottom:10px;">
+      <div style="display:flex;gap:6px;margin-bottom:8px;">
+        <input id="modalQuickScanInp" class="form-control" placeholder="Scan or type item..." onkeydown="if(event.key==='Enter'){event.preventDefault();processScannedBarcode(this.value,'MODAL_BILL');this.value='';}" />
+        <button class="btn btn-sm btn-amber" onclick="openCameraBarcodeScanner('HOME_BILL')">📷 Scan</button>
+      </div>
+      <div id="expressCartItems" style="max-height:170px;overflow-y:auto;border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--surface-soft);">
+        ${state.posCart.length ? state.posCart.map((it, i) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #e2e8f0;font-size:13px;">
+            <span><strong>${escapeHtml(it.name)}</strong> × ${it.qty}</span>
+            <span>${fmtMoney(it.qty * it.price)}</span>
+          </div>
+        `).join('') : '<div style="text-align:center;color:var(--muted);font-size:12px;padding:12px;">Cart is empty. Scan a barcode to add items!</div>'}
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Customer Name (Optional)</label>
+        <input id="expCustName" class="form-control" value="Walk-in Customer" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Customer Mobile (WhatsApp)</label>
+        <input id="expCustMob" class="form-control" type="tel" placeholder="10-digit mobile" />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Payment Mode</label>
+        <select id="expPayMode" class="form-control">
+          <option value="Cash">Cash</option>
+          <option value="UPI">UPI</option>
+          <option value="Card">Card</option>
+          <option value="Credit">Credit (Udhaar)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Total Payable</label>
+        <input class="form-control" style="font-weight:800;color:var(--primary);" value="${fmtMoney(grand)}" readonly />
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <button class="btn btn-outline" onclick="submitExpressQuickSale(false)">Save Bill</button>
+      <button class="btn btn-primary" onclick="submitExpressQuickSale(true)">🖨️ Save & Thermal Print</button>
+    </div>
+  `);
+}
+
+async function submitExpressQuickSale(autoThermalPrint = true) {
+  if (!state.posCart.length) {
+    showToast('Scan or add at least one product first!', 'error');
+    return;
+  }
+  const grand = calcCartGrandTotal();
+  const mode = document.getElementById('expPayMode').value;
+  const payload = {
+    customerId: 'WALK-IN',
+    customerName: document.getElementById('expCustName').value.trim() || 'Walk-in Customer',
+    customerMobile: document.getElementById('expCustMob').value.trim(),
+    items: state.posCart,
+    discountTotal: 0,
+    paymentMode: mode,
+    paidAmount: mode === 'Credit' ? 0 : grand
+  };
+
+  const res = await apiCall('createSale', payload);
+  if (!res.success) {
+    showToast(res.message || 'Failed to save quick bill', 'error');
+    return;
+  }
+
+  state.posCart = [];
+  state.cache.products = [];
+  closeModal();
+  showToast('Quick Bill saved!', 'success');
+
+  if (autoThermalPrint) {
+    triggerDirectThermalPrint(res.data.sale, res.data.items, '80mm');
+  } else {
+    showInvoiceSuccessModal(res.data.sale, res.data.items, 'TPL-02');
+  }
+  trackBillAndCheckDonationPopup();
+  if (state.currentView === 'dashboard') renderDashboard();
+}
+
+// ============================================================================
+// 2. BILLING / POS & CAMERA BARCODE SCANNER SYSTEM
+// ============================================================================
+let activeScanner = null;
+let posViewTab = 'ITEMS'; // 'ITEMS' or 'CART'
+let posLowStockOnly = false;
+
+function playScanBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1046, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.11);
+  } catch (e) {}
+}
+
+async function renderBillingPOS() {
+  const container = document.getElementById('mainContainer');
+  if (!state.cache.products.length) {
+    const pRes = await apiCall('getProducts', {}, true);
+    if (pRes.success) state.cache.products = pRes.data;
+  }
+  if (!state.cache.customers.length) {
+    const cRes = await apiCall('getCustomers', {}, true);
+    if (cRes.success) state.cache.customers = cRes.data;
+  }
+
+  const lowCount = state.cache.products.filter(p => (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0)).length;
+
+  container.innerHTML = `
+    <div class="section-header" style="margin-bottom:8px;">
+      <div class="section-title">Make Bill / POS</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm btn-outline" onclick="navigateTo('sales')">Orders / Bills</button>
+      </div>
+    </div>
+
+    <!-- Vittakosh-Style Scan & Bill / Scan & Stock Header Box -->
+    <div class="scan-hero-box">
+      <div class="scan-tabs-row">
+        <button id="posTabItems" class="scan-tab ${posViewTab === 'ITEMS' ? 'active' : ''}" onclick="switchPosViewTab('ITEMS')">
+          Shop items: ${state.cache.products.length}
+        </button>
+        <button id="posTabCart" class="scan-tab ${posViewTab === 'CART' ? 'active' : ''}" onclick="switchPosViewTab('CART')">
+          Current Bill Cart <span class="badge badge-warning" id="cartCountBadge">${state.posCart.reduce((a,b)=>a+b.qty,0)}</span>
+        </button>
+      </div>
+
+      <div class="scan-search-row">
+        <input id="posSearchInput" class="form-control" style="margin:0;" placeholder="Search barcode or item name..." oninput="filterPosProducts()" onkeydown="handleBarcodeEnter(event)" />
+        <button class="scan-icon-btn" title="Camera Barcode Scanner" onclick="openCameraBarcodeScanner('BILL')">📷</button>
+        <button class="scan-icon-btn" title="Scan & Add New Product to Stock" onclick="openCameraBarcodeScanner('STOCK')">📦</button>
+      </div>
+
+      <button class="btn-scan-cta" onclick="openCameraBarcodeScanner('BILL')">
+        <span>📷</span> <span>Scan & Bill Product</span>
+      </button>
+    </div>
+
+    <!-- TAB 1: SHOP ITEMS CATALOG (TAP OR SCAN TO ADD) -->
+    <div id="posItemsPane" class="${posViewTab === 'ITEMS' ? '' : 'hidden'}">
+      <div id="posProductResults"></div>
+      ${state.posCart.length ? `
+        <div class="card" style="background:var(--grad-hero);color:#fff;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="switchPosViewTab('CART')">
+          <div>
+            <div style="font-size:11px;opacity:0.85;">${state.posCart.reduce((a,b)=>a+b.qty,0)} items in bill</div>
+            <strong style="font-size:16px;">View Bill & Checkout →</strong>
+          </div>
+          <span class="badge" style="background:#fff;color:var(--primary);font-size:13px;">Proceed</span>
+        </div>
+      ` : ''}
+    </div>
+
+    <!-- TAB 2: CURRENT BILL CART & CHECKOUT -->
+    <div id="posCartPane" class="${posViewTab === 'CART' ? '' : 'hidden'}">
+      <div class="card">
+        <div class="form-group">
+          <label class="form-label">Select Customer</label>
+          <select id="posCustomerSelect" class="form-control" onchange="toggleNewCustomerFields()">
+            <option value="WALK-IN">Walk-in Customer</option>
+            <option value="NEW">+ New Customer</option>
+            ${state.cache.customers.map(c => `<option value="${c.CustomerID}">${escapeHtml(c.Name)} (${escapeHtml(c.Mobile)})</option>`).join('')}
+          </select>
+        </div>
+
+        <div id="posNewCustBox" class="grid-2 hidden" style="margin-bottom:10px;">
+          <input id="posNewCustName" class="form-control" placeholder="New Customer Name" />
+          <input id="posNewCustMobile" class="form-control" placeholder="Mobile Number" />
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:14px;">Scanned & Added Items (${state.posCart.length})</strong>
+          <button class="btn btn-sm btn-outline" onclick="openCameraBarcodeScanner('BILL')">+ Scan More</button>
+        </div>
+        <div id="posCartList"></div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:10px;">
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Extra Discount (₹)</label>
+              <input id="posExtraDiscount" type="number" class="form-control" value="0" min="0" oninput="recalcPosTotals()" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Coupon Code</label>
+              <input id="posCouponCode" class="form-control" placeholder="Optional code" />
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Payment Method</label>
+              <select id="posPayMode" class="form-control" onchange="handlePosPayModeChange()">
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="Card">Card</option>
+                <option value="Partial">Partial Payment</option>
+                <option value="Credit">Credit (Udhaar)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Amount Paid (₹)</label>
+              <input id="posPaidAmount" type="number" class="form-control" value="0" min="0" />
+            </div>
+          </div>
+
+          <div id="posTotalsSummary" style="background:var(--primary-soft);padding:12px;border-radius:14px;margin-bottom:12px;font-size:13px;"></div>
+          <button class="btn btn-primary btn-block" onclick="submitPosSale()">Complete Sale & Generate Invoice</button>
+        </div>
+      </div>
+    </div>
+
+    ${lowCount > 0 ? `<button class="low-stock-pill" onclick="togglePosLowStock()">📉 Low stock (${lowCount})</button>` : ''}
+  `;
+
+  filterPosProducts();
+  renderPosCart();
+}
+
+function switchPosViewTab(tab) {
+  posViewTab = tab;
+  document.getElementById('posTabItems')?.classList.toggle('active', tab === 'ITEMS');
+  document.getElementById('posTabCart')?.classList.toggle('active', tab === 'CART');
+  document.getElementById('posItemsPane')?.classList.toggle('hidden', tab !== 'ITEMS');
+  document.getElementById('posCartPane')?.classList.toggle('hidden', tab !== 'CART');
+}
+
+function togglePosLowStock() {
+  posLowStockOnly = !posLowStockOnly;
+  showToast(posLowStockOnly ? 'Showing low stock items only' : 'Showing all shop items', 'info');
+  filterPosProducts();
+}
+
+function toggleNewCustomerFields() {
+  const val = document.getElementById('posCustomerSelect').value;
+  document.getElementById('posNewCustBox').classList.toggle('hidden', val !== 'NEW');
+}
+
+function handleBarcodeEnter(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const code = e.target.value.trim();
+    if (!code) return;
+    processScannedBarcode(code, 'BILL');
+    e.target.value = '';
+    filterPosProducts();
+  }
+}
+
+function processScannedBarcode(rawCode, mode = 'BILL') {
+  const q = String(rawCode).trim().toLowerCase();
+  if (!q) return;
+
+  const exact = state.cache.products.find(
+    p => String(p.Barcode).trim().toLowerCase() === q || String(p.SKU).trim().toLowerCase() === q
+  );
+
+  if (exact) {
+    playScanBeep();
+    if (mode === 'STOCK') {
+      openAdjustStockModal(exact.ProductID, exact.Name);
+    } else {
+      addToPosCart(exact.ProductID);
+      if (mode === 'HOME_BILL') renderHomeMiniCart();
+      if (mode === 'MODAL_BILL') openExpressQuickBillModal();
+      showToast(`Added: ${exact.Name} (${fmtMoney(exact.SellingPrice)})`, 'success');
+    }
+  } else {
+    playScanBeep();
+    showToast(`Barcode "${rawCode}" not found. Add new product now!`, 'warning');
+    openQuickScanProductModal(rawCode, mode === 'BILL');
+  }
+}
+
+function openCameraBarcodeScanner(mode = 'BILL') {
+  openModal(mode === 'STOCK' ? '📷 Scan Barcode to Stock' : '📷 Scan Product Barcode to Bill', `
+    <div id="qrReaderBox"></div>
+    <p style="font-size:12px;color:var(--muted);text-align:center;margin:10px 0;">
+      Point your phone camera at the product barcode (EAN-13, UPC, Code-128, QR)
+    </p>
+    <div class="grid-2" style="margin-top:8px;">
+      <input id="manualBarcodeInput" class="form-control" placeholder="Or type barcode manually..." />
+      <button class="btn btn-primary" onclick="submitManualBarcode('${mode}')">Add Code</button>
+    </div>
+  `);
+
+  setTimeout(() => {
+    try {
+      if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('qrReaderBox').innerHTML = '<div style="color:#fff;padding:24px;text-align:center;font-size:13px;">Camera library loading. You can type barcode below.</div>';
+        return;
+      }
+      activeScanner = new Html5Qrcode('qrReaderBox');
+      let lastScanTime = 0;
+      activeScanner.start(
+        { facingMode: 'environment' },
+        { fps: 12, qrbox: { width: 250, height: 140 } },
+        (decodedText) => {
+          const now = Date.now();
+          if (now - lastScanTime < 1400) return; // Prevent double scan bounce
+          lastScanTime = now;
+          processScannedBarcode(decodedText, mode);
+          if (mode === 'STOCK') {
+            stopCameraScanner();
+            closeModal();
+          }
+        },
+        () => {}
+      ).catch(() => {
+        document.getElementById('qrReaderBox').innerHTML = '<div style="color:#fca5a5;padding:20px;text-align:center;font-size:13px;">Camera permission blocked or unavailable on this device. Enter barcode manually below.</div>';
+      });
+    } catch (e) {}
+  }, 150);
+}
+
+function stopCameraScanner() {
+  if (activeScanner) {
+    try {
+      activeScanner.stop().then(() => activeScanner.clear()).catch(() => {});
+    } catch (e) {}
+    activeScanner = null;
+  }
+}
+
+// Ensure modal close stops active camera stream
+const _origCloseModal = closeModal;
+closeModal = function() {
+  stopCameraScanner();
+  _origCloseModal();
+};
+
+function submitManualBarcode(mode) {
+  const code = document.getElementById('manualBarcodeInput')?.value.trim();
+  if (!code) return;
+  stopCameraScanner();
+  closeModal();
+  processScannedBarcode(code, mode);
+}
+
+function openQuickScanProductModal(barcode, autoAddToCart = true) {
+  openModal('New Scanned Product Setup', `
+    <form onsubmit="submitQuickScannedProduct(event, ${autoAddToCart})">
+      <div class="form-group">
+        <label class="form-label">Scanned Barcode *</label>
+        <input id="qsBarcode" class="form-control" value="${escapeHtml(barcode)}" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Product Name *</label>
+        <input id="qsName" class="form-control" placeholder="e.g. Aashirvaad Atta 5kg" required autofocus />
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">Buy Price</label><input id="qsBuy" type="number" step="0.01" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Sell Price *</label><input id="qsSell" type="number" step="0.01" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Opening Qty</label><input id="qsStock" type="number" class="form-control" value="10" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Product & Add to Bill</button>
+    </form>
+  `);
+}
+
+async function submitQuickScannedProduct(e, autoAddToCart) {
+  e.preventDefault();
+  const payload = {
+    Name: document.getElementById('qsName').value.trim(),
+    Barcode: document.getElementById('qsBarcode').value.trim(),
+    SKU: document.getElementById('qsBarcode').value.trim(),
+    Category: 'General',
+    Unit: 'PCS',
+    PurchasePrice: Number(document.getElementById('qsBuy').value) || 0,
+    SellingPrice: Number(document.getElementById('qsSell').value) || 0,
+    MRP: Number(document.getElementById('qsSell').value) || 0,
+    OpeningStock: Number(document.getElementById('qsStock').value) || 10,
+    MinStock: 5,
+    GSTRate: 0
+  };
+  const res = await apiCall('saveProduct', payload);
+  if (!res.success) {
+    showToast(res.message || 'Failed to save product', 'error');
+    return;
+  }
+  state.cache.products.unshift(res.data);
+  closeModal();
+  showToast('Product saved!', 'success');
+  if (autoAddToCart && res.data) {
+    addToPosCart(res.data.ProductID);
+  }
+  renderBillingPOS();
+}
+
+function filterPosProducts() {
+  const q = (document.getElementById('posSearchInput')?.value || '').toLowerCase();
+  const box = document.getElementById('posProductResults');
+  if (!box) return;
+
+  const matches = state.cache.products.filter(p => {
+    const m = !q || String(p.Name).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q) || String(p.SKU).toLowerCase().includes(q);
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    return m && (!posLowStockOnly || isLow);
+  });
+
+  if (!matches.length) {
+    box.innerHTML = `
+      <div class="card empty-state">
+        <div style="font-size:28px;margin-bottom:6px;">⬆️</div>
+        <div>Welcome, tap <strong>"Scan & Bill Product"</strong> above or add products to start billing!</div>
+        <button class="btn btn-sm btn-primary" style="margin-top:10px;" onclick="openProductModal()">+ Add First Product</button>
+      </div>
+    `;
+    return;
+  }
+
+  box.innerHTML = matches.map(p => {
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    const inCart = state.posCart.find(c => c.productId === p.ProductID);
+    return `
+      <div class="prod-grid-card" onclick="addToPosCart('${p.ProductID}')">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+          <div class="prod-thumb">
+            ${p.ImageURL ? `<img src="${escapeHtml(p.ImageURL)}" alt="" />` : '🛍️'}
+          </div>
+          <div style="min-width:0;">
+            <div class="list-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+            <div class="list-sub" style="color:${isLow ? 'var(--danger)' : 'var(--muted)'};font-weight:${isLow ? '700' : '500'};">
+              ${p.CurrentStock} ${escapeHtml(p.Unit)} ${p.Barcode ? '• #' + escapeHtml(p.Barcode) : ''}
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:15px;color:var(--text);">${fmtMoney(p.SellingPrice)}</strong>
+          <span class="badge ${inCart ? 'badge-success' : 'badge-warning'}">${inCart ? 'In Bill: ' + inCart.qty : '+ Add'}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function addToPosCart(productId) {
+  const prod = state.cache.products.find(p => p.ProductID === productId);
+  if (!prod) return;
+  const existing = state.posCart.find(c => c.productId === productId);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    state.posCart.push({
+      productId: prod.ProductID,
+      name: prod.Name,
+      qty: 1,
+      price: Number(prod.SellingPrice) || 0,
+      discount: 0,
+      gstRate: Number(prod.GSTRate) || 0
+    });
+  }
+  const badge = document.getElementById('cartCountBadge');
+  if (badge) badge.textContent = state.posCart.reduce((a, b) => a + b.qty, 0);
+  filterPosProducts();
+  renderPosCart();
+}
+
+function renderPosCart() {
+  const list = document.getElementById('posCartList');
+  if (!list) return;
+  if (!state.posCart.length) {
+    list.innerHTML = `<div class="empty-state">No items scanned or selected yet. Tap "Scan & Bill Product" above.</div>`;
+    recalcPosTotals();
+    return;
+  }
+  list.innerHTML = state.posCart.map((it, idx) => `
+    <div style="border-bottom:1px solid var(--border);padding:9px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:700;">${escapeHtml(it.name)}</div>
+        <div style="font-size:11px;color:var(--muted);">₹${it.price} + GST ${it.gstRate}% = <strong>${fmtMoney(it.qty * it.price)}</strong></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button class="btn btn-sm btn-outline" onclick="updateCartQty(${idx}, -1)">-</button>
+        <strong style="min-width:24px;text-align:center;font-size:13px;">${it.qty}</strong>
+        <button class="btn btn-sm btn-outline" onclick="updateCartQty(${idx}, 1)">+</button>
+        <button class="btn btn-sm btn-danger" onclick="removeCartItem(${idx})">✕</button>
+      </div>
+    </div>
+  `).join('');
+  recalcPosTotals();
+}
+
+function updateCartQty(idx, delta) {
+  state.posCart[idx].qty += delta;
+  if (state.posCart[idx].qty <= 0) state.posCart.splice(idx, 1);
+  const badge = document.getElementById('cartCountBadge');
+  if (badge) badge.textContent = state.posCart.reduce((a, b) => a + b.qty, 0);
+  filterPosProducts();
+  renderPosCart();
+}
+
+function removeCartItem(idx) {
+  state.posCart.splice(idx, 1);
+  const badge = document.getElementById('cartCountBadge');
+  if (badge) badge.textContent = state.posCart.reduce((a, b) => a + b.qty, 0);
+  filterPosProducts();
+  renderPosCart();
+}
+
+function recalcPosTotals() {
+  let sub = 0, tax = 0;
+  state.posCart.forEach(it => {
+    const lineBase = it.qty * it.price;
+    sub += lineBase;
+    tax += lineBase * (it.gstRate / 100);
+  });
+  const disc = Number(document.getElementById('posExtraDiscount')?.value || 0);
+  const grand = Math.max(0, +(sub - disc + tax).toFixed(2));
+
+  const mode = document.getElementById('posPayMode')?.value || 'Cash';
+  const paidEl = document.getElementById('posPaidAmount');
+  if (paidEl && mode !== 'Partial') {
+    paidEl.value = mode === 'Credit' ? 0 : grand;
+  }
+
+  const sumBox = document.getElementById('posTotalsSummary');
+  if (sumBox) {
+    sumBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><strong>${fmtMoney(sub)}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Tax (GST):</span><strong>${fmtMoney(tax)}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Discount:</span><strong>-${fmtMoney(disc)}</strong></div>
+      <div style="display:flex;justify-content:space-between;font-size:16px;color:var(--primary);margin-top:6px;border-top:1px dashed #c7d2fe;padding-top:6px;">
+        <strong>Grand Total:</strong><strong>${fmtMoney(grand)}</strong>
+      </div>
+    `;
+  }
+}
+
+function handlePosPayModeChange() {
+  recalcPosTotals();
+}
+
+async function submitPosSale() {
+  if (!state.posCart.length) {
+    showToast('Add at least one item to bill.', 'error');
+    return;
+  }
+  const custSelect = document.getElementById('posCustomerSelect').value;
+  let customerId = custSelect;
+  let customerName = 'Walk-in Customer';
+  let customerMobile = '';
+  let createNewCustomer = false;
+
+  if (custSelect === 'NEW') {
+    customerName = document.getElementById('posNewCustName').value.trim();
+    customerMobile = document.getElementById('posNewCustMobile').value.trim();
+    if (!customerName || !customerMobile) {
+      showToast('Enter new customer name and mobile.', 'error');
+      return;
+    }
+    createNewCustomer = true;
+  } else if (custSelect !== 'WALK-IN') {
+    const c = state.cache.customers.find(x => x.CustomerID === custSelect);
+    if (c) { customerName = c.Name; customerMobile = c.Mobile; }
+  }
+
+  const payload = {
+    customerId, customerName, customerMobile, createNewCustomer,
+    items: state.posCart,
+    discountTotal: Number(document.getElementById('posExtraDiscount').value) || 0,
+    couponCode: document.getElementById('posCouponCode').value.trim(),
+    paymentMode: document.getElementById('posPayMode').value,
+    paidAmount: Number(document.getElementById('posPaidAmount').value) || 0
+  };
+
+  const res = await apiCall('createSale', payload);
+  if (!res.success) {
+    showToast(res.message || 'Failed to save sale', 'error');
+    return;
+  }
+
+  state.posCart = [];
+  posViewTab = 'ITEMS';
+  state.cache.products = [];
+  state.cache.customers = [];
+  showToast('Sale saved successfully!', 'success');
+  showInvoiceSuccessModal(res.data.sale, res.data.items, res.data.templateId);
+  trackBillAndCheckDonationPopup();
+}
+
+function showInvoiceSuccessModal(sale, items, templateId) {
+  window._lastPrintedSale = sale;
+  window._lastPrintedItems = items;
+  const activeTpl = templateId || state.settings.invoice_template || 'TPL-02';
+  const html = buildInvoiceHtml(sale, items, activeTpl);
+  const upiId = getActiveMerchantUpi();
+  const payAmt = Number(sale.DueAmount) > 0 ? Number(sale.DueAmount) : Number(sale.GrandTotal);
+  const upiLink = buildUpiUri(upiId, state.business?.BusinessName || 'ShopDeshk', payAmt, `Bill ${sale.InvoiceNo}`);
+
+  const waText = encodeURIComponent(
+    `*${state.business.BusinessName}*\nInvoice: ${sale.InvoiceNo}\nDate: ${String(sale.SaleDate).slice(0,10)}\nTotal: ${fmtMoney(sale.GrandTotal)}\nPaid: ${fmtMoney(sale.PaidAmount)}\nDue: ${fmtMoney(sale.DueAmount)}\nPay UPI: ${upiId}\nThank you for your business!`
+  );
+  const waPhone = sale.CustomerMobile ? `https://wa.me/91${sale.CustomerMobile.replace(/\D/g,'')}?text=${waText}` : `https://wa.me/?text=${waText}`;
+
+  openModal(`Invoice ${sale.InvoiceNo}`, `
+    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+      <button class="btn btn-sm btn-primary" onclick="triggerDirectThermalPrint(window._lastPrintedSale, window._lastPrintedItems, '80mm')">🖨️ Thermal 80mm</button>
+      <button class="btn btn-sm btn-outline" onclick="triggerDirectThermalPrint(window._lastPrintedSale, window._lastPrintedItems, '58mm')">🧾 58mm Mini</button>
+      <button class="btn btn-sm btn-outline" onclick="printInvoiceHtml()">📄 A4 / PDF</button>
+      <a class="btn btn-sm btn-success" href="${waPhone}" target="_blank" rel="noopener">💬 WhatsApp</a>
+    </div>
+
+    <!-- Custom Payment QR Box for Customer Bill -->
+    <div class="qr-pay-card">
+      <div style="font-size:12px;font-weight:800;color:var(--primary);">📲 Scan & Pay Bill via UPI (${fmtMoney(payAmt)})</div>
+      <div class="qr-canvas-box">
+        <div id="invoiceBillQrCanvas"></div>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:var(--text);">UPI ID: ${escapeHtml(upiId)}</div>
+      <a class="btn btn-sm btn-outline" style="margin-top:6px;" href="${upiLink}">Open UPI App to Pay</a>
+    </div>
+
+    <div id="invoicePreviewContainer" style="border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff;">
+      ${html}
+    </div>
+  `);
+
+  setTimeout(() => {
+    renderUpiQrCode('invoiceBillQrCanvas', upiId, state.business?.BusinessName || 'ShopDeshk', payAmt, `Bill ${sale.InvoiceNo}`, 135);
+    renderUpiQrCode('thermalReceiptQrImg', upiId, state.business?.BusinessName || 'ShopDeshk', payAmt, `Bill ${sale.InvoiceNo}`, 110);
+  }, 80);
+}
+
+function buildThermalReceiptHtml(sale, items, paperWidth = '80mm') {
+  const biz = state.business || {};
+  const terms = state.settings.invoice_terms || 'Thank you! Visit again.';
+  const widthClass = paperWidth === '58mm' ? 'thermal-58' : 'thermal-80';
+  const totalQty = items.reduce((a, b) => a + (Number(b.Qty) || 0), 0);
+
+  return `
+    <div class="thermal-receipt ${widthClass}">
+      <div style="text-align:center;">
+        <div style="font-size:15px;font-weight:900;text-transform:uppercase;">${escapeHtml(biz.BusinessName || 'SHOPDESHK STORE')}</div>
+        ${biz.Address ? `<div>${escapeHtml(biz.Address)} ${escapeHtml(biz.City || '')}</div>` : ''}
+        ${biz.Mobile ? `<div>Ph: ${escapeHtml(biz.Mobile)}</div>` : ''}
+        ${biz.GSTIN ? `<div>GSTIN: ${escapeHtml(biz.GSTIN)}</div>` : ''}
+      </div>
+      <div class="thermal-divider"></div>
+      <div style="display:flex;justify-content:space-between;">
+        <span>Bill: <strong>${escapeHtml(sale.InvoiceNo)}</strong></span>
+        <span>${escapeHtml(String(sale.SaleDate).slice(0,10))}</span>
+      </div>
+      <div>Cust: ${escapeHtml(sale.CustomerName || 'Walk-in')}</div>
+      <div>Pay: ${escapeHtml(sale.PaymentMode || 'Cash')}</div>
+      <div class="thermal-divider"></div>
+      <table style="width:100%;border-collapse:collapse;font-family:'Courier New',monospace;font-size:inherit;">
+        <thead>
+          <tr style="border-bottom:1px dashed #000;">
+            <th style="text-align:left;padding:2px 0;background:none;color:#000;">ITEM</th>
+            <th style="text-align:right;padding:2px 0;background:none;color:#000;">QTY</th>
+            <th style="text-align:right;padding:2px 0;background:none;color:#000;">RATE</th>
+            <th style="text-align:right;padding:2px 0;background:none;color:#000;">AMT</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(it => `
+            <tr>
+              <td colspan="4" style="padding:3px 0 0;font-weight:700;border:none;">${escapeHtml(it.ProductName)}</td>
+            </tr>
+            <tr style="border-bottom:1px dotted #999;">
+              <td style="padding:0 0 3px;border:none;"></td>
+              <td style="text-align:right;padding:0 0 3px;border:none;">${it.Qty}</td>
+              <td style="text-align:right;padding:0 0 3px;border:none;">${Number(it.UnitPrice).toFixed(2)}</td>
+              <td style="text-align:right;padding:0 0 3px;font-weight:700;border:none;">${Number(it.LineTotal).toFixed(2)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="thermal-divider"></div>
+      <div style="display:flex;justify-content:space-between;"><span>Items / Qty:</span><span>${items.length} / ${totalQty}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><span>${fmtMoney(sale.SubTotal)}</span></div>
+      ${Number(sale.DiscountTotal) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Discount:</span><span>-${fmtMoney(sale.DiscountTotal)}</span></div>` : ''}
+      ${Number(sale.TaxTotal) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>GST Tax:</span><span>${fmtMoney(sale.TaxTotal)}</span></div>` : ''}
+      <div class="thermal-divider"></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;">
+        <span>GRAND TOTAL:</span><span>${fmtMoney(sale.GrandTotal)}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;"><span>Paid:</span><span>${fmtMoney(sale.PaidAmount)}</span></div>
+      ${Number(sale.DueAmount) > 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700;"><span>Balance Due:</span><span>${fmtMoney(sale.DueAmount)}</span></div>` : ''}
+      <div class="thermal-divider"></div>
+      <div style="text-align:center;margin:6px 0;">
+        <div style="font-size:10px;font-weight:700;">SCAN TO PAY VIA UPI</div>
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(buildUpiUri(getActiveMerchantUpi(), biz.BusinessName || 'ShopDeshk', Number(sale.DueAmount) > 0 ? Number(sale.DueAmount) : Number(sale.GrandTotal), 'Bill ' + sale.InvoiceNo))}" style="width:96px;height:96px;margin:4px auto;display:block;" alt="UPI QR" />
+        <div style="font-size:10px;font-weight:700;">${escapeHtml(getActiveMerchantUpi())}</div>
+      </div>
+      <div class="thermal-divider"></div>
+      <div style="text-align:center;font-size:10px;margin-top:4px;">
+        <div>${escapeHtml(terms)}</div>
+        <div style="margin-top:2px;">Powered by ShopDeshk POS</div>
+      </div>
+    </div>
+  `;
+}
+
+function triggerDirectThermalPrint(sale, items, paperWidth = '80mm') {
+  if (!sale || !items) return;
+  const receiptHtml = buildThermalReceiptHtml(sale, items, paperWidth);
+  const printArea = document.getElementById('printArea');
+  printArea.innerHTML = receiptHtml;
+  printArea.classList.remove('hidden');
+  setTimeout(() => {
+    window.print();
+    printArea.classList.add('hidden');
+  }, 120);
+}
+
+function printInvoiceHtml() {
+  const content = document.getElementById('invoicePreviewContainer').innerHTML;
+  const printArea = document.getElementById('printArea');
+  printArea.innerHTML = content;
+  printArea.classList.remove('hidden');
+  window.print();
+  printArea.classList.add('hidden');
+}
+
+function buildInvoiceHtml(sale, items, tplId) {
+  if (tplId === 'TPL-02') {
+    return buildThermalReceiptHtml(sale, items, '80mm');
+  }
+  const tpl = INVOICE_TEMPLATES.find(t => t.id === tplId) || INVOICE_TEMPLATES[0];
+  const biz = state.business || {};
+  const terms = state.settings.invoice_terms || 'Thank you for your business!';
+
+  return `
+    <div style="font-family:sans-serif;color:#0f172a;max-width:100%;margin:0 auto;">
+      <div style="border-bottom:2px solid ${tpl.accent};padding-bottom:8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-start;">
+        <div>
+          ${biz.LogoURL ? `<img src="${escapeHtml(biz.LogoURL)}" style="max-height:42px;margin-bottom:4px;" />` : ''}
+          <div style="font-size:18px;font-weight:800;color:${tpl.accent};">${escapeHtml(biz.BusinessName || 'ShopDeshk Store')}</div>
+          <div style="font-size:11px;color:#475569;">${escapeHtml(biz.Address || '')} ${escapeHtml(biz.City || '')}</div>
+          <div style="font-size:11px;color:#475569;">Phone: ${escapeHtml(biz.Mobile || '')} ${biz.GSTIN ? ' | GSTIN: ' + escapeHtml(biz.GSTIN) : ''}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:13px;font-weight:800;">TAX INVOICE</div>
+          <div style="font-size:11px;"><strong>#${escapeHtml(sale.InvoiceNo)}</strong></div>
+          <div style="font-size:11px;">Date: ${escapeHtml(String(sale.SaleDate).slice(0,10))}</div>
+          <div style="font-size:10px;color:#64748b;">Template: ${tpl.name}</div>
+        </div>
+      </div>
+
+      <div style="font-size:12px;margin-bottom:10px;background:#f8fafc;padding:6px 8px;border-radius:6px;">
+        <strong>Bill To:</strong> ${escapeHtml(sale.CustomerName)} ${sale.CustomerMobile ? '(' + escapeHtml(sale.CustomerMobile) + ')' : ''}
+      </div>
+
+      <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px;">
+        <thead>
+          <tr style="background:${tpl.accent};color:#fff;">
+            <th style="padding:6px;text-align:left;color:#fff;background:${tpl.accent};">Item</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Qty</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Price</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Tax</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(it => `
+            <tr style="border-bottom:1px solid #e2e8f0;">
+              <td style="padding:6px;">${escapeHtml(it.ProductName)}</td>
+              <td style="padding:6px;text-align:right;">${it.Qty}</td>
+              <td style="padding:6px;text-align:right;">${fmtMoney(it.UnitPrice)}</td>
+              <td style="padding:6px;text-align:right;">${fmtMoney(it.TaxAmount)}</td>
+              <td style="padding:6px;text-align:right;font-weight:700;">${fmtMoney(it.LineTotal)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:8px;">
+        <div style="max-width:55%;">
+          <div><strong>Payment Mode:</strong> ${escapeHtml(sale.PaymentMode)}</div>
+          <div style="margin-top:6px;color:#64748b;"><strong>Terms:</strong> ${escapeHtml(terms)}</div>
+        </div>
+        <div style="text-align:right;min-width:140px;">
+          <div>Subtotal: ${fmtMoney(sale.SubTotal)}</div>
+          <div>Discount: -${fmtMoney(sale.DiscountTotal)}</div>
+          <div>Tax: ${fmtMoney(sale.TaxTotal)}</div>
+          <div style="font-size:14px;font-weight:800;color:${tpl.accent};border-top:1px solid #cbd5e1;margin-top:3px;padding-top:3px;">Grand Total: ${fmtMoney(sale.GrandTotal)}</div>
+          <div>Paid: ${fmtMoney(sale.PaidAmount)}</div>
+          <div style="color:#dc2626;font-weight:700;">Due: ${fmtMoney(sale.DueAmount)}</div>
+        </div>
+      </div>
+
+      <div style="margin-top:18px;display:flex;justify-content:space-between;font-size:10px;color:#64748b;">
+        <span>Generated via ShopDeshk</span>
+        <span>Authorized Signatory</span>
+      </div>
+    </div>
+  `;
+}
+
+// ============================================================================
+// 3. STOCK & INVENTORY MODULE
+// ============================================================================
+async function renderStockInventory() {
+  const container = document.getElementById('mainContainer');
+  const res = await apiCall('getInventory');
+  if (!res.success) return;
+  state.cache.products = res.data.products || [];
+  const txs = res.data.transactions || [];
+
+  container.innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Products & Stock (${state.cache.products.length})</div>
+      <div style="display:flex;gap:6px;"><button class="btn btn-sm btn-amber" onclick="openCameraBarcodeScanner('STOCK')">📷 Scan</button><button class="btn btn-sm btn-primary" onclick="openProductModal()">+ Add Product</button></div>
+    </div>
+
+    <div class="card">
+      <div class="grid-2">
+        <input id="stockSearch" class="form-control" placeholder="Search name, SKU, barcode..." oninput="renderFilteredProducts()" />
+        <select id="stockFilter" class="form-control" onchange="renderFilteredProducts()">
+          <option value="ALL">All Products</option>
+          <option value="LOW">Low Stock Only</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabProdBtn" onclick="switchStockTab('PROD')">Product Catalog</button>
+      <button class="tab-btn" id="tabHistBtn" onclick="switchStockTab('HIST')">Stock History (${txs.length})</button>
+    </div>
+
+    <div id="stockProductsPane"></div>
+    <div id="stockHistoryPane" class="hidden">
+      ${txs.length ? txs.map(t => `
+        <div class="list-item">
+          <div>
+            <div class="list-title">${escapeHtml(t.ProductName)} <span class="badge badge-info">${escapeHtml(t.Type)}</span></div>
+            <div class="list-sub">${escapeHtml(t.Note)} • ${String(t.CreatedAt).slice(0,10)}</div>
+          </div>
+          <div style="text-align:right;">
+            <strong style="color:${Number(t.QtyChange) >= 0 ? 'var(--success)' : 'var(--danger)'};">${Number(t.QtyChange) >= 0 ? '+' : ''}${t.QtyChange}</strong>
+            <div class="list-sub">Bal: ${t.BalanceAfter}</div>
+          </div>
+        </div>
+      `).join('') : '<div class="empty-state">No stock transactions yet.</div>'}
+    </div>
+  `;
+  renderFilteredProducts();
+}
+
+function switchStockTab(tab) {
+  document.getElementById('tabProdBtn').classList.toggle('active', tab === 'PROD');
+  document.getElementById('tabHistBtn').classList.toggle('active', tab === 'HIST');
+  document.getElementById('stockProductsPane').classList.toggle('hidden', tab !== 'PROD');
+  document.getElementById('stockHistoryPane').classList.toggle('hidden', tab !== 'HIST');
+}
+
+function renderFilteredProducts() {
+  const q = (document.getElementById('stockSearch').value || '').toLowerCase();
+  const f = document.getElementById('stockFilter').value;
+  const pane = document.getElementById('stockProductsPane');
+
+  const items = state.cache.products.filter(p => {
+    const matchQ = !q || String(p.Name).toLowerCase().includes(q) || String(p.SKU).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q);
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    return matchQ && (f === 'ALL' || isLow);
+  });
+
+  if (!items.length) {
+    pane.innerHTML = `<div class="empty-state">No products found. Tap "+ Add Product" to create one.</div>`;
+    return;
+  }
+
+  pane.innerHTML = items.map(p => {
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    return `
+      <div class="list-item">
+        <div style="flex:1;">
+          <div class="list-title">${escapeHtml(p.Name)} ${isLow ? '<span class="badge badge-danger">LOW</span>' : ''}</div>
+          <div class="list-sub">Buy: ${fmtMoney(p.PurchasePrice)} | Sell: <strong>${fmtMoney(p.SellingPrice)}</strong> | GST: ${p.GSTRate}%</div>
+          <div class="list-sub">SKU: ${escapeHtml(p.SKU)} | Stock: <strong>${p.CurrentStock} ${escapeHtml(p.Unit)}</strong></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <button class="btn btn-sm btn-outline" onclick="openAdjustStockModal('${p.ProductID}', '${escapeHtml(p.Name)}')">± Stock</button>
+          <button class="btn btn-sm btn-outline" onclick='openProductModal(${JSON.stringify(p).replace(/'/g, "&#39;")})'>Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteProduct('${p.ProductID}')">Del</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openProductModal(prod = null) {
+  const isEdit = !!prod;
+  openModal(isEdit ? 'Edit Product' : 'Add New Product', `
+    <form onsubmit="submitProductForm(event, '${isEdit ? prod.ProductID : ''}')">
+      <div class="form-group">
+        <label class="form-label">Product Name *</label>
+        <input id="pName" class="form-control" required value="${isEdit ? escapeHtml(prod.Name) : ''}" />
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Category</label><input id="pCat" class="form-control" value="${isEdit ? escapeHtml(prod.Category) : 'General'}" /></div>
+        <div class="form-group"><label class="form-label">Brand</label><input id="pBrand" class="form-control" value="${isEdit ? escapeHtml(prod.Brand) : ''}" /></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">SKU</label><input id="pSku" class="form-control" value="${isEdit ? escapeHtml(prod.SKU) : ''}" /></div>
+        <div class="form-group"><label class="form-label">Barcode</label><input id="pBarcode" class="form-control" value="${isEdit ? escapeHtml(prod.Barcode) : ''}" /></div>
+        <div class="form-group"><label class="form-label">Unit</label><input id="pUnit" class="form-control" value="${isEdit ? escapeHtml(prod.Unit) : 'PCS'}" /></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">Purchase Price</label><input id="pBuy" type="number" step="0.01" class="form-control" value="${isEdit ? prod.PurchasePrice : 0}" /></div>
+        <div class="form-group"><label class="form-label">Selling Price *</label><input id="pSell" type="number" step="0.01" class="form-control" required value="${isEdit ? prod.SellingPrice : 0}" /></div>
+        <div class="form-group"><label class="form-label">MRP</label><input id="pMrp" type="number" step="0.01" class="form-control" value="${isEdit ? prod.MRP : 0}" /></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">${isEdit ? 'Current Stock' : 'Opening Stock'}</label><input id="pStock" type="number" class="form-control" ${isEdit ? 'disabled' : ''} value="${isEdit ? prod.CurrentStock : 0}" /></div>
+        <div class="form-group"><label class="form-label">Min Stock Alert</label><input id="pMin" type="number" class="form-control" value="${isEdit ? prod.MinStock : 5}" /></div>
+        <div class="form-group"><label class="form-label">GST %</label><input id="pGst" type="number" class="form-control" value="${isEdit ? prod.GSTRate : 0}" /></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Product Image (Upload to Drive)</label>
+        <input id="pImgFile" type="file" accept="image/*" class="form-control" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">${isEdit ? 'Update Product' : 'Save Product'}</button>
+    </form>
+  `);
+}
+
+async function submitProductForm(e, productId) {
+  e.preventDefault();
+  let imageUrl = '', imageFileId = '';
+  const fileInput = document.getElementById('pImgFile');
+  if (fileInput && fileInput.files && fileInput.files[0]) {
+    const up = await uploadFileToDrive(fileInput.files[0]);
+    if (up) { imageUrl = up.url; imageFileId = up.fileId; }
+  }
+
+  const payload = {
+    ProductID: productId,
+    Name: document.getElementById('pName').value.trim(),
+    Category: document.getElementById('pCat').value.trim(),
+    Brand: document.getElementById('pBrand').value.trim(),
+    SKU: document.getElementById('pSku').value.trim(),
+    Barcode: document.getElementById('pBarcode').value.trim(),
+    Unit: document.getElementById('pUnit').value.trim(),
+    PurchasePrice: Number(document.getElementById('pBuy').value) || 0,
+    SellingPrice: Number(document.getElementById('pSell').value) || 0,
+    MRP: Number(document.getElementById('pMrp').value) || 0,
+    OpeningStock: Number(document.getElementById('pStock').value) || 0,
+    MinStock: Number(document.getElementById('pMin').value) || 5,
+    GSTRate: Number(document.getElementById('pGst').value) || 0,
+    ImageURL: imageUrl,
+    ImageFileID: imageFileId
+  };
+
+  const res = await apiCall(productId ? 'updateProduct' : 'saveProduct', payload);
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) {
+    closeModal();
+    renderStockInventory();
+  }
+}
+
+function openAdjustStockModal(productId, name) {
+  openModal(`Adjust Stock: ${name}`, `
+    <form onsubmit="submitStockAdjustment(event, '${productId}')">
+      <div class="form-group">
+        <label class="form-label">Quantity Change (+ to add, - to reduce)</label>
+        <input id="adjQty" type="number" class="form-control" required placeholder="e.g. 10 or -2" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Reason / Note</label>
+        <input id="adjNote" class="form-control" placeholder="Physical count / Damage / Bonus" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Update Stock</button>
+    </form>
+  `);
+}
+
+async function submitStockAdjustment(e, productId) {
+  e.preventDefault();
+  const res = await apiCall('adjustStock', {
+    ProductID: productId,
+    qtyChange: Number(document.getElementById('adjQty').value),
+    note: document.getElementById('adjNote').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderStockInventory(); }
+}
+
+function deleteProduct(productId) {
+  showConfirmDialog('Delete Product', 'Are you sure you want to delete this product?', async () => {
+    const res = await apiCall('deleteProduct', { ProductID: productId });
+    showToast(res.message, res.success ? 'success' : 'error');
+    if (res.success) renderStockInventory();
+  });
+}
+
+// ============================================================================
+// 4. KHATA BOOK MODULE (CUSTOMER & SUPPLIER LEDGER)
+// ============================================================================
+async function renderKhataModule(partyType = 'CUSTOMER') {
+  const container = document.getElementById('mainContainer');
+  const [custRes, supRes, khataRes] = await Promise.all([
+    apiCall('getCustomers', {}, true),
+    apiCall('getSuppliers', {}, true),
+    apiCall('getKhata', { partyType })
+  ]);
+  state.cache.customers = custRes.data || [];
+  state.cache.suppliers = supRes.data || [];
+  const txs = khataRes.data || [];
+
+  const parties = partyType === 'CUSTOMER' ? state.cache.customers : state.cache.suppliers;
+  const totalDue = parties.reduce((a, b) => a + (Number(b.CurrentDue) || 0), 0);
+
+  container.innerHTML = `
+    <div class="section-header">
+      <div class="section-title">FinFlow Khata Ledger</div>
+      <button class="btn btn-sm btn-primary" onclick="openKhataEntryModal('${partyType}')">+ Khata Entry</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn ${partyType === 'CUSTOMER' ? 'active' : ''}" onclick="renderKhataModule('CUSTOMER')">Customer Khata</button>
+      <button class="tab-btn ${partyType === 'SUPPLIER' ? 'active' : ''}" onclick="renderKhataModule('SUPPLIER')">Supplier Khata</button>
+    </div>
+
+    <div class="finflow-hero-card">
+      <div class="hero-eyebrow">Total ${partyType === 'CUSTOMER' ? 'Customer Receivable' : 'Supplier Payable'}</div>
+      <div class="hero-amount" style="margin-bottom:0;">${fmtMoney(totalDue)}</div>
+    </div>
+
+    <div class="section-title" style="font-size:14px;margin:10px 0 6px;">Party Balances</div>
+    ${parties.length ? parties.map(p => {
+      const id = partyType === 'CUSTOMER' ? p.CustomerID : p.SupplierID;
+      return `
+        <div class="list-item">
+          <div>
+            <div class="list-title">${escapeHtml(p.Name)}</div>
+            <div class="list-sub">${escapeHtml(p.Mobile)} • Opening: ${fmtMoney(p.OpeningBalance)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:15px;font-weight:800;color:${Number(p.CurrentDue) > 0 ? 'var(--danger)' : 'var(--success)'};">${fmtMoney(p.CurrentDue)}</div>
+            <button class="btn btn-sm btn-outline" style="margin-top:4px;" onclick="viewPartyStatement('${partyType}', '${id}')">Statement</button>
+          </div>
+        </div>
+      `;
+    }).join('') : '<div class="empty-state">No parties found.</div>'}
+
+    <div class="section-title" style="font-size:14px;margin:14px 0 6px;">Recent Khata Timeline</div>
+    ${txs.length ? txs.slice(0, 25).map(t => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(t.CustomerName || t.SupplierName)} <span class="badge ${t.TxType === 'Udhaar' ? 'badge-danger' : 'badge-success'}">${escapeHtml(t.TxType)}</span></div>
+          <div class="list-sub">${escapeHtml(t.Note)} • ${String(t.TxDate).slice(0,10)}</div>
+        </div>
+        <div style="text-align:right;">
+          <strong>${fmtMoney(t.Amount)}</strong>
+          <div class="list-sub">Due: ${fmtMoney(t.BalanceAfter)}</div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No Khata transactions recorded yet.</div>'}
+  `;
+}
+
+function openKhataEntryModal(partyType = 'CUSTOMER', preselectId = '', preselectType = 'Payment') {
+  const list = partyType === 'CUSTOMER' ? state.cache.customers : state.cache.suppliers;
+  openModal(`${partyType === 'CUSTOMER' ? 'Customer' : 'Supplier'} Khata Entry`, `
+    <form onsubmit="submitKhataEntry(event, '${partyType}')">
+      <div class="form-group">
+        <label class="form-label">Select Party *</label>
+        <select id="khPartyId" class="form-control" required>
+          ${list.map(p => {
+            const id = partyType === 'CUSTOMER' ? p.CustomerID : p.SupplierID;
+            return `<option value="${id}" ${id === preselectId ? 'selected' : ''}>${escapeHtml(p.Name)} (Due: ${fmtMoney(p.CurrentDue)})</option>`;
+          }).join('')}
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Transaction Type</label>
+          <select id="khTxType" class="form-control">
+            <option value="Payment" ${preselectType === 'Payment' ? 'selected' : ''}>Payment Received / Paid</option>
+            <option value="Udhaar" ${preselectType === 'Udhaar' ? 'selected' : ''}>Udhaar (Credit Given)</option>
+            <option value="Jama">Jama (Deposit / Advance)</option>
+            <option value="Adjustment">Adjustment</option>
+            <option value="Refund">Refund</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount (₹) *</label>
+          <input id="khAmount" type="number" step="0.01" class="form-control" required />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Payment Mode</label>
+          <select id="khMode" class="form-control"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date</label>
+          <input id="khDate" type="date" class="form-control" value="${new Date().toISOString().slice(0,10)}" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Note / Details</label>
+        <input id="khNote" class="form-control" placeholder="Bill ref or remarks" />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Khata Entry</button>
+    </form>
+  `);
+}
+
+async function submitKhataEntry(e, partyType) {
+  e.preventDefault();
+  const res = await apiCall('addKhataTransaction', {
+    partyType,
+    partyId: document.getElementById('khPartyId').value,
+    txType: document.getElementById('khTxType').value,
+    amount: Number(document.getElementById('khAmount').value),
+    paymentMode: document.getElementById('khMode').value,
+    txDate: document.getElementById('khDate').value,
+    note: document.getElementById('khNote').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderKhataModule(partyType); }
+}
+
+async function viewPartyStatement(partyType, partyId) {
+  const res = await apiCall('getKhata', { partyType, partyId });
+  if (!res.success) return;
+  const list = partyType === 'CUSTOMER' ? state.cache.customers : state.cache.suppliers;
+  const party = list.find(p => (partyType === 'CUSTOMER' ? p.CustomerID : p.SupplierID) === partyId) || {};
+  const rows = res.data || [];
+
+  const waText = encodeURIComponent(`Hello ${party.Name}, your current balance due at ${state.business.BusinessName} is ${fmtMoney(party.CurrentDue)}. Please settle at your convenience.`);
+  const waLink = party.Mobile ? `https://wa.me/91${String(party.Mobile).replace(/\D/g,'')}?text=${waText}` : `https://wa.me/?text=${waText}`;
+
+  openModal(`Statement: ${party.Name}`, `
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button class="btn btn-sm btn-primary" onclick="printStatement()">🖨️ Print / PDF</button>
+      <a class="btn btn-sm btn-success" href="${waLink}" target="_blank" rel="noopener">💬 Send Reminder</a>
+    </div>
+    <div id="stmtPrintBox">
+      <div style="margin-bottom:8px;">
+        <strong>${escapeHtml(state.business.BusinessName)}</strong> — Ledger Statement<br/>
+        <span style="font-size:12px;">Party: ${escapeHtml(party.Name)} (${escapeHtml(party.Mobile)}) | Current Due: <strong>${fmtMoney(party.CurrentDue)}</strong></span>
+      </div>
+      <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Note</th><th>Amount</th><th>Balance</th></tr></thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr>
+              <td>${String(r.TxDate).slice(0,10)}</td>
+              <td>${escapeHtml(r.TxType)}</td>
+              <td>${escapeHtml(r.Note)}</td>
+              <td>${fmtMoney(r.Amount)}</td>
+              <td><strong>${fmtMoney(r.BalanceAfter)}</strong></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `);
+}
+
+function printStatement() {
+  const pa = document.getElementById('printArea');
+  pa.innerHTML = document.getElementById('stmtPrintBox').innerHTML;
+  pa.classList.remove('hidden');
+  window.print();
+  pa.classList.add('hidden');
+}
+
+// ============================================================================
+// 5. MORE MENU & ALL SUB-MODULES
+// ============================================================================
+function renderMoreMenu() {
+  const tiles = [
+    { id: 'sales', ico: '🧾', lbl: 'Sales Bills' },
+    { id: 'purchases', ico: '📥', lbl: 'Purchases' },
+    { id: 'customers', ico: '👥', lbl: 'Customers' },
+    { id: 'suppliers', ico: '🏭', lbl: 'Suppliers' },
+    { id: 'expenses', ico: '💸', lbl: 'Expenses' },
+    { id: 'cash', ico: '💵', lbl: 'Cash Book' },
+    { id: 'staff', ico: '🧑‍💼', lbl: 'Staff' },
+    { id: 'attendance', ico: '📅', lbl: 'Attendance' },
+    { id: 'salary', ico: '💳', lbl: 'Salary' },
+    { id: 'reports', ico: '📊', lbl: 'Reports' },
+    { id: 'coupons', ico: '🎟️', lbl: 'Coupons' },
+    { id: 'returns', ico: '↩️', lbl: 'Returns' },
+    { id: 'branches', ico: '🏪', lbl: 'Branches' },
+    { id: 'users', ico: '🔐', lbl: 'Users & Roles' },
+    { id: 'settings', ico: '⚙️', lbl: 'Settings' },
+    { id: 'auditlogs', ico: '🛡️', lbl: 'Audit Logs' }
+  ];
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header"><div class="section-title">Business Modules</div></div>
+    <div class="more-grid">
+      ${tiles.map(t => `
+        <div class="more-tile" onclick="navigateTo('${t.id}')">
+          <div class="more-tile-ico">${t.ico}</div>
+          <div class="more-tile-lbl">${t.lbl}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// --- CUSTOMERS ---
+async function renderCustomersModule() {
+  const res = await apiCall('getCustomers');
+  state.cache.customers = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Customers (${state.cache.customers.length})</div>
+      <button class="btn btn-sm btn-primary" onclick="openCustomerModal()">+ Add Customer</button>
+    </div>
+    ${state.cache.customers.length ? state.cache.customers.map(c => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(c.Name)}</div>
+          <div class="list-sub">📞 ${escapeHtml(c.Mobile)} • Bought: ${fmtMoney(c.TotalPurchase)}</div>
+          <div class="list-sub">Paid: ${fmtMoney(c.TotalPaid)} • Due: <strong style="color:${Number(c.CurrentDue)>0?'var(--danger)':'var(--success)'};">${fmtMoney(c.CurrentDue)}</strong></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <button class="btn btn-sm btn-success" onclick="openKhataEntryModal('CUSTOMER','${c.CustomerID}','Payment')">Receive ₹</button>
+          <button class="btn btn-sm btn-outline" onclick="viewPartyStatement('CUSTOMER','${c.CustomerID}')">Statement</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No customers yet.</div>'}
+  `;
+}
+
+function openCustomerModal() {
+  openModal('Add Customer', `
+    <form onsubmit="submitCustomerForm(event)">
+      <div class="form-group"><label class="form-label">Customer Name *</label><input id="cName" class="form-control" required /></div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Mobile *</label><input id="cMobile" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Opening Udhaar (₹)</label><input id="cOpen" type="number" class="form-control" value="0" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Address</label><input id="cAddr" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Customer</button>
+    </form>
+  `);
+}
+
+async function submitCustomerForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveCustomer', {
+    Name: document.getElementById('cName').value,
+    Mobile: document.getElementById('cMobile').value,
+    OpeningBalance: Number(document.getElementById('cOpen').value) || 0,
+    Address: document.getElementById('cAddr').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderCustomersModule(); }
+}
+
+// --- SUPPLIERS ---
+async function renderSuppliersModule() {
+  const res = await apiCall('getSuppliers');
+  state.cache.suppliers = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Suppliers (${state.cache.suppliers.length})</div>
+      <button class="btn btn-sm btn-primary" onclick="openSupplierModal()">+ Add Supplier</button>
+    </div>
+    ${state.cache.suppliers.length ? state.cache.suppliers.map(s => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(s.Name)} ${s.Company ? '('+escapeHtml(s.Company)+')' : ''}</div>
+          <div class="list-sub">📞 ${escapeHtml(s.Mobile)} • GST: ${escapeHtml(s.GSTIN || 'N/A')}</div>
+          <div class="list-sub">Total: ${fmtMoney(s.TotalPurchase)} • Due: <strong style="color:var(--danger);">${fmtMoney(s.CurrentDue)}</strong></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <button class="btn btn-sm btn-primary" onclick="openKhataEntryModal('SUPPLIER','${s.SupplierID}','Payment')">Pay ₹</button>
+          <button class="btn btn-sm btn-outline" onclick="viewPartyStatement('SUPPLIER','${s.SupplierID}')">History</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No suppliers added yet.</div>'}
+  `;
+}
+
+function openSupplierModal() {
+  openModal('Add Supplier', `
+    <form onsubmit="submitSupplierForm(event)">
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Contact Name *</label><input id="sName" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Company Name</label><input id="sComp" class="form-control" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Mobile *</label><input id="sMobile" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">GSTIN</label><input id="sGst" class="form-control" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Address</label><input id="sAddr" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Supplier</button>
+    </form>
+  `);
+}
+
+async function submitSupplierForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveSupplier', {
+    Name: document.getElementById('sName').value,
+    Company: document.getElementById('sComp').value,
+    Mobile: document.getElementById('sMobile').value,
+    GSTIN: document.getElementById('sGst').value,
+    Address: document.getElementById('sAddr').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderSuppliersModule(); }
+}
+
+// --- SALES HISTORY ---
+async function renderSalesHistory() {
+  const res = await apiCall('getSales');
+  const sales = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Sales Invoices (${sales.length})</div>
+      <button class="btn btn-sm btn-primary" onclick="navigateTo('billing')">+ New Sale</button>
+    </div>
+    ${sales.length ? sales.map(s => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(s.InvoiceNo)} — ${escapeHtml(s.CustomerName)}</div>
+          <div class="list-sub">${String(s.SaleDate).slice(0,10)} • ${escapeHtml(s.PaymentMode)} • <span class="badge ${s.Status==='Paid'?'badge-success':'badge-warning'}">${escapeHtml(s.Status)}</span></div>
+        </div>
+        <div style="text-align:right;">
+          <strong>${fmtMoney(s.GrandTotal)}</strong>
+          <div><button class="btn btn-sm btn-outline" style="margin-top:4px;" onclick="viewExistingInvoice('${s.SaleID}')">View Bill</button></div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No sales recorded yet.</div>'}
+  `;
+}
+
+async function viewExistingInvoice(saleId) {
+  const res = await apiCall('getSale', { SaleID: saleId });
+  if (res.success) showInvoiceSuccessModal(res.data.sale, res.data.items);
+}
+
+// --- PURCHASES ---
+async function renderPurchasesModule() {
+  const [purRes, supRes, prodRes] = await Promise.all([
+    apiCall('getPurchases'),
+    apiCall('getSuppliers', {}, true),
+    apiCall('getProducts', {}, true)
+  ]);
+  state.cache.suppliers = supRes.data || [];
+  state.cache.products = prodRes.data || [];
+  const list = purRes.data || [];
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Purchases (${list.length})</div>
+      <button class="btn btn-sm btn-primary" onclick="openNewPurchaseModal()">+ Record Purchase</button>
+    </div>
+    ${list.length ? list.map(p => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(p.SupplierName)} <span class="badge badge-info">${escapeHtml(p.SupplierInvoiceNo)}</span></div>
+          <div class="list-sub">${String(p.PurchaseDate).slice(0,10)} • Paid: ${fmtMoney(p.PaidAmount)} • Due: ${fmtMoney(p.DueAmount)}</div>
+        </div>
+        <strong>${fmtMoney(p.GrandTotal)}</strong>
+      </div>
+    `).join('') : '<div class="empty-state">No purchases recorded yet.</div>'}
+  `;
+}
+
+function openNewPurchaseModal() {
+  openModal('New Stock Purchase', `
+    <form onsubmit="submitPurchaseForm(event)">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Supplier</label>
+          <select id="purSup" class="form-control">
+            <option value="DIRECT">Direct Cash Supplier</option>
+            ${state.cache.suppliers.map(s => `<option value="${s.SupplierID}">${escapeHtml(s.Name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Supplier Bill No</label><input id="purInvNo" class="form-control" placeholder="INV-001" /></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Select Product *</label>
+        <select id="purProd" class="form-control" required>
+          ${state.cache.products.map(p => `<option value="${p.ProductID}">${escapeHtml(p.Name)} (Curr: ${p.CurrentStock})</option>`).join('')}
+        </select>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">Qty *</label><input id="purQty" type="number" class="form-control" value="1" min="1" required /></div>
+        <div class="form-group"><label class="form-label">Buy Price *</label><input id="purPrice" type="number" step="0.01" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">GST %</label><input id="purGst" type="number" class="form-control" value="0" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Payment Mode</label>
+          <select id="purMode" class="form-control"><option>Cash</option><option>UPI</option><option>Credit</option><option>Partial</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">Paid Amount (₹)</label><input id="purPaid" type="number" step="0.01" class="form-control" value="0" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Purchase & Add Stock</button>
+    </form>
+  `);
+}
+
+async function submitPurchaseForm(e) {
+  e.preventDefault();
+  const supId = document.getElementById('purSup').value;
+  const supObj = state.cache.suppliers.find(s => s.SupplierID === supId);
+  const prodId = document.getElementById('purProd').value;
+  const prodObj = state.cache.products.find(p => p.ProductID === prodId);
+
+  const qty = Number(document.getElementById('purQty').value) || 1;
+  const price = Number(document.getElementById('purPrice').value) || 0;
+  const gst = Number(document.getElementById('purGst').value) || 0;
+  const total = qty * price * (1 + gst / 100);
+  const mode = document.getElementById('purMode').value;
+  let paid = Number(document.getElementById('purPaid').value) || 0;
+  if (mode !== 'Credit' && mode !== 'Partial' && paid === 0) paid = +total.toFixed(2);
+
+  const res = await apiCall('createPurchase', {
+    supplierId: supId,
+    supplierName: supObj ? supObj.Name : 'Direct Supplier',
+    supplierInvoiceNo: document.getElementById('purInvNo').value.trim(),
+    paymentMode: mode,
+    paidAmount: paid,
+    items: [{ productId: prodId, name: prodObj ? prodObj.Name : 'Product', qty, purchasePrice: price, gstRate: gst }]
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderPurchasesModule(); }
+}
+
+// --- EXPENSES ---
+async function renderExpensesModule() {
+  const res = await apiCall('getExpenses');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Shop Expenses (${list.length})</div>
+      <button class="btn btn-sm btn-primary" onclick="openExpenseModal()">+ Add Expense</button>
+    </div>
+    ${list.length ? list.map(ex => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(ex.Category)} <span class="badge badge-warning">${escapeHtml(ex.PaymentMode)}</span></div>
+          <div class="list-sub">${escapeHtml(ex.Description || 'No notes')} • ${String(ex.ExpenseDate).slice(0,10)}</div>
+        </div>
+        <strong style="color:var(--danger);">${fmtMoney(ex.Amount)}</strong>
+      </div>
+    `).join('') : '<div class="empty-state">No expenses recorded yet.</div>'}
+  `;
+}
+
+function openExpenseModal() {
+  openModal('Record Expense', `
+    <form onsubmit="submitExpenseForm(event)">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Category *</label>
+          <select id="exCat" class="form-control">${EXPENSE_CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select>
+        </div>
+        <div class="form-group"><label class="form-label">Amount (₹) *</label><input id="exAmt" type="number" step="0.01" class="form-control" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Payment Mode</label>
+          <select id="exMode" class="form-control"><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Card</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">Date</label><input id="exDate" type="date" class="form-control" value="${new Date().toISOString().slice(0,10)}" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Description</label><input id="exDesc" class="form-control" placeholder="Details" /></div>
+      <div class="form-group"><label class="form-label">Receipt Attachment (Optional)</label><input id="exFile" type="file" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Expense</button>
+    </form>
+  `);
+}
+
+async function submitExpenseForm(e) {
+  e.preventDefault();
+  let attachmentUrl = '', attachmentFileId = '';
+  const f = document.getElementById('exFile');
+  if (f && f.files && f.files[0]) {
+    const up = await uploadFileToDrive(f.files[0]);
+    if (up) { attachmentUrl = up.url; attachmentFileId = up.fileId; }
+  }
+  const res = await apiCall('saveExpense', {
+    Category: document.getElementById('exCat').value,
+    Amount: Number(document.getElementById('exAmt').value),
+    PaymentMode: document.getElementById('exMode').value,
+    ExpenseDate: document.getElementById('exDate').value,
+    Description: document.getElementById('exDesc').value,
+    AttachmentURL: attachmentUrl,
+    AttachmentFileID: attachmentFileId
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderExpensesModule(); }
+}
+
+// --- CASH BOOK ---
+async function renderCashBookModule() {
+  const res = await apiCall('getCashTransactions');
+  if (!res.success) return;
+  const d = res.data;
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">FinFlow Cash Book</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm btn-primary" onclick="openCashEntryModal()">+ Cash Entry</button>
+        <button class="btn btn-sm btn-outline" onclick="closeDailyCashRegister()">Close Day</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Money In</div><div class="kpi-val" style="color:var(--success);">${fmtMoney(d.moneyIn)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Money Out</div><div class="kpi-val" style="color:var(--danger);">${fmtMoney(d.moneyOut)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Closing Balance</div><div class="kpi-val" style="color:var(--primary);">${fmtMoney(d.closingBalance)}</div></div>
+    </div>
+
+    ${d.transactions.map(t => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(t.Category)} <span class="badge ${t.Direction==='IN'?'badge-success':'badge-danger'}">${t.Direction}</span></div>
+          <div class="list-sub">${escapeHtml(t.Description)} • ${String(t.TxDate).slice(0,10)} (${escapeHtml(t.PaymentMode)})</div>
+        </div>
+        <strong style="color:${t.Direction==='IN'?'var(--success)':'var(--danger)'};">${t.Direction==='IN'?'+':'-'}${fmtMoney(t.Amount)}</strong>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openCashEntryModal() {
+  openModal('Add Cash Book Entry', `
+    <form onsubmit="submitCashEntry(event)">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Type</label>
+          <select id="cbDir" class="form-control"><option value="IN">Money In (Other Income)</option><option value="OUT">Money Out (Other Payment)</option></select>
+        </div>
+        <div class="form-group"><label class="form-label">Amount (₹) *</label><input id="cbAmt" type="number" step="0.01" class="form-control" required /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Description</label><input id="cbDesc" class="form-control" required /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Entry</button>
+    </form>
+  `);
+}
+
+async function submitCashEntry(e) {
+  e.preventDefault();
+  const res = await apiCall('saveCashTransaction', {
+    Direction: document.getElementById('cbDir').value,
+    Amount: Number(document.getElementById('cbAmt').value),
+    Description: document.getElementById('cbDesc').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderCashBookModule(); }
+}
+
+function closeDailyCashRegister() {
+  showConfirmDialog('Daily Cash Closing', 'Lock and verify today’s cash book entries?', async () => {
+    const res = await apiCall('closeDailyCash', { date: new Date().toISOString().slice(0,10) });
+    showToast(res.message, res.success ? 'success' : 'error');
+  });
+}
+
+// --- STAFF, ATTENDANCE & SALARY ---
+async function renderStaffModule() {
+  const res = await apiCall('getEmployees');
+  state.cache.employees = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Staff Directory (${state.cache.employees.length})</div>
+      <button class="btn btn-sm btn-primary" onclick="openEmployeeModal()">+ Add Staff</button>
+    </div>
+    ${state.cache.employees.length ? state.cache.employees.map(emp => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(emp.Name)} <span class="badge badge-info">${escapeHtml(emp.Designation)}</span></div>
+          <div class="list-sub">📞 ${escapeHtml(emp.Mobile)} • Basic: ${fmtMoney(emp.BasicSalary)}/mo</div>
+        </div>
+        <span class="badge badge-success">${escapeHtml(emp.Status)}</span>
+      </div>
+    `).join('') : '<div class="empty-state">No staff added yet.</div>'}
+  `;
+}
+
+function openEmployeeModal() {
+  openModal('Add Staff Member', `
+    <form onsubmit="submitEmployeeForm(event)">
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Full Name *</label><input id="empName" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Mobile *</label><input id="empMob" class="form-control" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Designation</label><input id="empDesig" class="form-control" value="Sales Executive" /></div>
+        <div class="form-group"><label class="form-label">Monthly Salary (₹)</label><input id="empSal" type="number" class="form-control" value="10000" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Address</label><input id="empAddr" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Employee</button>
+    </form>
+  `);
+}
+
+async function submitEmployeeForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveEmployee', {
+    Name: document.getElementById('empName').value,
+    Mobile: document.getElementById('empMob').value,
+    Designation: document.getElementById('empDesig').value,
+    BasicSalary: Number(document.getElementById('empSal').value) || 0,
+    Address: document.getElementById('empAddr').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderStaffModule(); }
+}
+
+async function renderAttendanceModule() {
+  const [empRes, attRes] = await Promise.all([apiCall('getEmployees', {}, true), apiCall('getAttendance')]);
+  state.cache.employees = empRes.data || [];
+  const logs = attRes.data || [];
+  const today = new Date().toISOString().slice(0, 10);
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header"><div class="section-title">Staff Attendance (${today})</div></div>
+    <div class="card">
+      <strong style="font-size:13px;display:block;margin-bottom:8px;">Quick Mark Attendance</strong>
+      ${state.cache.employees.length ? state.cache.employees.map(emp => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+          <div><strong>${escapeHtml(emp.Name)}</strong><div class="list-sub">${escapeHtml(emp.Designation)}</div></div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm btn-success" onclick="markAttendance('${emp.EmployeeID}','Present')">P</button>
+            <button class="btn btn-sm btn-amber" onclick="markAttendance('${emp.EmployeeID}','Half Day')">HD</button>
+            <button class="btn btn-sm btn-outline" onclick="markAttendance('${emp.EmployeeID}','Late')">Late</button>
+            <button class="btn btn-sm btn-danger" onclick="markAttendance('${emp.EmployeeID}','Absent')">A</button>
+          </div>
+        </div>
+      `).join('') : '<div class="empty-state">Add employees first in Staff module.</div>'}
+    </div>
+    <div class="section-title" style="font-size:14px;margin:10px 0 6px;">Attendance Log</div>
+    ${logs.slice(0, 20).map(a => `
+      <div class="list-item">
+        <div><strong>${escapeHtml(a.EmployeeID)}</strong> • ${String(a.Date).slice(0,10)}</div>
+        <span class="badge badge-info">${escapeHtml(a.Status)}</span>
+      </div>
+    `).join('')}
+  `;
+}
+
+async function markAttendance(empId, status) {
+  const res = await apiCall('saveAttendance', { EmployeeID: empId, Status: status, Date: new Date().toISOString().slice(0, 10) });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) renderAttendanceModule();
+}
+
+async function renderSalaryModule() {
+  const [empRes, salRes] = await Promise.all([apiCall('getEmployees', {}, true), apiCall('getSalaries')]);
+  state.cache.employees = empRes.data || [];
+  const sals = salRes.data || [];
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Payroll & Salary</div>
+      <button class="btn btn-sm btn-primary" onclick="openPaySalaryModal()">+ Pay Salary</button>
+    </div>
+    ${sals.length ? sals.map(s => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(s.EmployeeID)} (${escapeHtml(s.MonthYear)})</div>
+          <div class="list-sub">Basic: ${fmtMoney(s.BasicSalary)} + Bonus/Comm: ${fmtMoney(Number(s.Bonus)+Number(s.Commission))} - Ded: ${fmtMoney(Number(s.AdvanceDeducted)+Number(s.OtherDeduction))}</div>
+        </div>
+        <strong style="color:var(--primary);">${fmtMoney(s.NetSalary)}</strong>
+      </div>
+    `).join('') : '<div class="empty-state">No salary slips generated yet.</div>'}
+  `;
+}
+
+function openPaySalaryModal() {
+  openModal('Generate Salary Slip & Pay', `
+    <form onsubmit="submitSalaryForm(event)">
+      <div class="form-group">
+        <label class="form-label">Employee *</label>
+        <select id="salEmp" class="form-control" required onchange="prefillEmpBasic()">
+          ${state.cache.employees.map(e => `<option value="${e.EmployeeID}" data-basic="${e.BasicSalary}">${escapeHtml(e.Name)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Month (YYYY-MM)</label><input id="salMonth" class="form-control" value="${new Date().toISOString().slice(0,7)}" /></div>
+        <div class="form-group"><label class="form-label">Basic Salary</label><input id="salBasic" type="number" class="form-control" value="${state.cache.employees[0]?.BasicSalary || 0}" /></div>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">Bonus</label><input id="salBonus" type="number" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Commission</label><input id="salComm" type="number" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Overtime</label><input id="salOt" type="number" class="form-control" value="0" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Advance Deducted</label><input id="salAdv" type="number" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Other Deduction</label><input id="salDed" type="number" class="form-control" value="0" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Pay Salary & Record Cash Out</button>
+    </form>
+  `);
+}
+
+function prefillEmpBasic() {
+  const sel = document.getElementById('salEmp');
+  const opt = sel.options[sel.selectedIndex];
+  document.getElementById('salBasic').value = opt ? opt.getAttribute('data-basic') : 0;
+}
+
+async function submitSalaryForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveSalary', {
+    EmployeeID: document.getElementById('salEmp').value,
+    MonthYear: document.getElementById('salMonth').value,
+    BasicSalary: Number(document.getElementById('salBasic').value) || 0,
+    Bonus: Number(document.getElementById('salBonus').value) || 0,
+    Commission: Number(document.getElementById('salComm').value) || 0,
+    OvertimePay: Number(document.getElementById('salOt').value) || 0,
+    AdvanceDeducted: Number(document.getElementById('salAdv').value) || 0,
+    OtherDeduction: Number(document.getElementById('salDed').value) || 0
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderSalaryModule(); }
+}
+
+// --- REPORTS & CSV EXPORT ---
+async function renderReportsModule() {
+  const today = new Date().toISOString().slice(0, 10);
+  const monthStart = today.slice(0, 8) + '01';
+  const res = await apiCall('getReports', { fromDate: monthStart, toDate: today });
+  if (!res.success) return;
+  const r = res.data;
+
+  const salesTot = r.sales.reduce((a, b) => a + (Number(b.GrandTotal) || 0), 0);
+  const purTot = r.purchases.reduce((a, b) => a + (Number(b.GrandTotal) || 0), 0);
+  const expTot = r.expenses.reduce((a, b) => a + (Number(b.Amount) || 0), 0);
+
+  window._latestReport = r;
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Business Reports</div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-sm btn-outline" onclick="exportReportCsv('sales')">CSV</button>
+        <button class="btn btn-sm btn-primary" onclick="window.print()">Print / PDF</button>
+      </div>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Period Sales</div><div class="kpi-val" style="color:var(--primary);">${fmtMoney(salesTot)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Period Purchase</div><div class="kpi-val">${fmtMoney(purTot)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Period Expense</div><div class="kpi-val" style="color:var(--danger);">${fmtMoney(expTot)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Net Est. Profit</div><div class="kpi-val" style="color:var(--success);">${fmtMoney(salesTot - purTot - expTot)}</div></div>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px;display:block;margin-bottom:8px;">Top Selling Products</strong>
+      <table>
+        <thead><tr><th>Product</th><th>Qty Sold</th><th>Revenue</th></tr></thead>
+        <tbody>
+          ${r.productSales.length ? r.productSales.map(p => `<tr><td>${escapeHtml(p.Product)}</td><td>${p.QtySold}</td><td><strong>${fmtMoney(p.Revenue)}</strong></td></tr>`).join('') : '<tr><td colspan="3">No sales in period</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function exportReportCsv(key) {
+  const rows = (window._latestReport && window._latestReport[key]) || [];
+  if (!rows.length) { showToast('No data to export.', 'info'); return; }
+  const headers = Object.keys(rows[0]);
+  const csv = [headers.join(','), ...rows.map(r => headers.map(h => JSON.stringify(r[h] ?? '')).join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ShopDeshk_${key}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// --- COUPONS & RETURNS ---
+async function renderCouponsModule() {
+  const res = await apiCall('getCoupons');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Discount Coupons</div>
+      <button class="btn btn-sm btn-primary" onclick="openCouponModal()">+ New Coupon</button>
+    </div>
+    ${list.length ? list.map(c => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(c.Code)} <span class="badge badge-success">${c.DiscountType === 'PERCENT' ? c.DiscountValue + '%' : fmtMoney(c.DiscountValue)}</span></div>
+          <div class="list-sub">Min Order: ${fmtMoney(c.MinPurchase)} • Exp: ${String(c.ExpiryDate).slice(0,10)}</div>
+        </div>
+        <span class="badge badge-info">Used: ${c.UsedCount}/${c.UsageLimit}</span>
+      </div>
+    `).join('') : '<div class="empty-state">No active coupons.</div>'}
+  `;
+}
+
+function openCouponModal() {
+  openModal('Create Coupon', `
+    <form onsubmit="submitCouponForm(event)">
+      <div class="form-group"><label class="form-label">Coupon Code *</label><input id="cpCode" class="form-control" required placeholder="SAVE10" /></div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Type</label><select id="cpType" class="form-control"><option value="PERCENT">Percentage (%)</option><option value="FIXED">Fixed Amount (₹)</option></select></div>
+        <div class="form-group"><label class="form-label">Value *</label><input id="cpVal" type="number" class="form-control" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Min Purchase (₹)</label><input id="cpMin" type="number" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Expiry Date</label><input id="cpExp" type="date" class="form-control" value="2027-12-31" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Coupon</button>
+    </form>
+  `);
+}
+
+async function submitCouponForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveCoupon', {
+    Code: document.getElementById('cpCode').value,
+    DiscountType: document.getElementById('cpType').value,
+    DiscountValue: Number(document.getElementById('cpVal').value),
+    MinPurchase: Number(document.getElementById('cpMin').value),
+    ExpiryDate: document.getElementById('cpExp').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderCouponsModule(); }
+}
+
+async function renderReturnsModule() {
+  const [srRes, prRes] = await Promise.all([apiCall('getSalesReturns'), apiCall('getPurchaseReturns')]);
+  const sr = srRes.data || [];
+  const pr = prRes.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Sales & Purchase Returns</div>
+      <button class="btn btn-sm btn-primary" onclick="openSalesReturnModal()">+ Sales Return</button>
+    </div>
+    <div class="card">
+      <strong>Sales Returns (${sr.length})</strong>
+      ${sr.length ? sr.map(r => `<div class="list-item" style="margin-top:6px;"><div><strong>${escapeHtml(r.ProductName)}</strong> (Qty: ${r.Qty})<div class="list-sub">Inv: ${escapeHtml(r.InvoiceNo)} • ${escapeHtml(r.Reason)}</div></div><strong>Refund: ${fmtMoney(r.RefundAmount)}</strong></div>`).join('') : '<div class="empty-state">No sales returns recorded.</div>'}
+    </div>
+    <div class="card">
+      <strong>Purchase Returns (${pr.length})</strong>
+      ${pr.length ? pr.map(r => `<div class="list-item" style="margin-top:6px;"><div><strong>${escapeHtml(r.ProductName)}</strong> (Qty: ${r.Qty})</div><strong>Refund: ${fmtMoney(r.RefundAmount)}</strong></div>`).join('') : '<div class="empty-state">No purchase returns recorded.</div>'}
+    </div>
+  `;
+}
+
+async function openSalesReturnModal() {
+  if (!state.cache.products.length) {
+    const pRes = await apiCall('getProducts', {}, true);
+    if (pRes.success) state.cache.products = pRes.data;
+  }
+  openModal('Record Sales Return', `
+    <form onsubmit="submitSalesReturn(event)">
+      <div class="form-group"><label class="form-label">Original Sale ID / Invoice No *</label><input id="srSaleId" class="form-control" required placeholder="SALE-000001" /></div>
+      <div class="form-group">
+        <label class="form-label">Product *</label>
+        <select id="srProd" class="form-control">${state.cache.products.map(p => `<option value="${p.ProductID}">${escapeHtml(p.Name)}</option>`).join('')}</select>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Return Qty *</label><input id="srQty" type="number" class="form-control" value="1" min="1" required /></div>
+        <div class="form-group"><label class="form-label">Refund Amount (₹)</label><input id="srRef" type="number" class="form-control" value="0" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Reason</label><input id="srReason" class="form-control" placeholder="Defective / Exchange" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Process Return & Restore Stock</button>
+    </form>
+  `);
+}
+
+async function submitSalesReturn(e) {
+  e.preventDefault();
+  const res = await apiCall('createSalesReturn', {
+    SaleID: document.getElementById('srSaleId').value.trim(),
+    ProductID: document.getElementById('srProd').value,
+    Qty: Number(document.getElementById('srQty').value),
+    RefundAmount: Number(document.getElementById('srRef').value),
+    Reason: document.getElementById('srReason').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderReturnsModule(); }
+}
+
+// --- BRANCHES, USERS, SETTINGS, NOTIFICATIONS, AUDIT LOGS ---
+async function renderBranchesModule() {
+  const res = await apiCall('getBranches');
+  state.branches = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Shop Branches (${state.branches.length})</div>
+      <button class="btn btn-sm btn-primary" onclick="openBranchModal()">+ Add Branch</button>
+    </div>
+    ${state.branches.map(b => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(b.BranchName)} ${String(b.IsDefault)==='true'?'<span class="badge badge-info">DEFAULT</span>':''}</div>
+          <div class="list-sub">${escapeHtml(b.Address || '')} ${escapeHtml(b.City || '')}</div>
+        </div>
+        <button class="btn btn-sm btn-outline" onclick="switchActiveBranch('${b.BranchID}', '${escapeHtml(b.BranchName)}')">Switch</button>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openBranchModal() {
+  openModal('Create New Branch', `
+    <form onsubmit="submitBranchForm(event)">
+      <div class="form-group"><label class="form-label">Branch Name *</label><input id="brName" class="form-control" required /></div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">City</label><input id="brCity" class="form-control" /></div>
+        <div class="form-group"><label class="form-label">Mobile</label><input id="brMob" class="form-control" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Address</label><input id="brAddr" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Create Branch</button>
+    </form>
+  `);
+}
+
+async function submitBranchForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveBranch', {
+    BranchName: document.getElementById('brName').value,
+    City: document.getElementById('brCity').value,
+    Mobile: document.getElementById('brMob').value,
+    Address: document.getElementById('brAddr').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderBranchesModule(); }
+}
+
+async function switchActiveBranch(branchId, branchName) {
+  const res = await apiCall('switchBranch', { branchId });
+  if (res.success) {
+    state.branch = { BranchID: branchId, BranchName: branchName };
+    sessionStorage.setItem('shopdeshk_branch', JSON.stringify(state.branch));
+    document.getElementById('hdrBranchName').textContent = branchName;
+    showToast('Switched to ' + branchName, 'success');
+  }
+}
+
+async function renderUsersModule() {
+  const res = await apiCall('getUsers');
+  const users = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Users & Permissions</div>
+      <button class="btn btn-sm btn-primary" onclick="openUserModal()">+ Add User</button>
+    </div>
+    ${users.map(u => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(u.Name)} <span class="badge badge-info">${escapeHtml(u.RoleID)}</span></div>
+          <div class="list-sub">📞 ${escapeHtml(u.Mobile)} • ${escapeHtml(u.Email || '')}</div>
+        </div>
+        <span class="badge badge-success">${escapeHtml(u.Status)}</span>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openUserModal() {
+  const mods = ['Sales','Purchase','Inventory','Customers','Suppliers','Khata','Expenses','Cash','Staff','Salary','Reports','Settings'];
+  openModal('Create Staff Login User', `
+    <form onsubmit="submitUserForm(event)">
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Name *</label><input id="uName" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Mobile *</label><input id="uMob" class="form-control" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Role</label><select id="uRole" class="form-control"><option value="MANAGER">Manager</option><option value="CASHIER">Cashier / POS</option><option value="STAFF">Staff</option></select></div>
+        <div class="form-group"><label class="form-label">Password *</label><input id="uPass" type="password" minlength="6" class="form-control" required /></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Module Permissions</label>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:12px;">
+          ${mods.map(m => `<label><input type="checkbox" class="uPermChk" value="${m}" checked /> ${m}</label>`).join('')}
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Create User</button>
+    </form>
+  `);
+}
+
+async function submitUserForm(e) {
+  e.preventDefault();
+  const permissions = {};
+  document.querySelectorAll('.uPermChk:checked').forEach(chk => {
+    permissions[chk.value] = { view: true, create: true, edit: true, delete: false };
+  });
+  const res = await apiCall('saveUser', {
+    Name: document.getElementById('uName').value,
+    Mobile: document.getElementById('uMob').value,
+    RoleID: document.getElementById('uRole').value,
+    Password: document.getElementById('uPass').value,
+    permissions
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderUsersModule(); }
+}
+
+async function renderSettingsModule() {
+  const res = await apiCall('getSettings');
+  if (res.success) state.settings = res.data;
+  const biz = state.settings.business || state.business || {};
+  const curTpl = state.settings.invoice_template || 'TPL-01';
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header"><div class="section-title">Shop & Invoice Settings</div></div>
+    <div class="card">
+      <form onsubmit="submitSettingsForm(event)">
+        <div class="form-group"><label class="form-label">Shop Name</label><input id="setBizName" class="form-control" value="${escapeHtml(biz.BusinessName || '')}" /></div>
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">GSTIN (Optional)</label><input id="setGstin" class="form-control" value="${escapeHtml(biz.GSTIN || '')}" /></div>
+          <div class="form-group"><label class="form-label">Mobile</label><input id="setMobile" class="form-control" value="${escapeHtml(biz.Mobile || '')}" /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Shop Address</label><input id="setAddr" class="form-control" value="${escapeHtml(biz.Address || '')}" /></div>
+        <div class="form-group">
+          <label class="form-label">Custom Bill Payment UPI ID (Default: mobileandmoreshop@ibl)</label>
+          <input id="setMerchantUpi" class="form-control" value="${escapeHtml(state.settings.merchant_upi_id || DEFAULT_MERCHANT_UPI)}" placeholder="yourshop@upi" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Default Invoice Template (10 Designs)</label>
+          <select id="setTpl" class="form-control">
+            ${INVOICE_TEMPLATES.map(t => `<option value="${t.id}" ${t.id === curTpl ? 'selected' : ''}>${t.id}: ${t.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Invoice Footer Terms</label><input id="setTerms" class="form-control" value="${escapeHtml(state.settings.invoice_terms || '')}" /></div>
+        <button type="submit" class="btn btn-primary btn-block">Save Settings</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px;display:block;margin-bottom:8px;">Demo Data & Backup Tools</strong>
+      <div class="grid-2">
+        <button class="btn btn-outline btn-sm" onclick="runSeedDemo()">Load Sample Demo Data</button>
+        <button class="btn btn-danger btn-sm" onclick="runClearDemo()">Remove Demo Data</button>
+      </div>
+      <button class="btn btn-outline btn-block btn-sm" style="margin-top:8px;" onclick="downloadJsonBackup()">Download Full JSON Backup</button>
+    </div>
+  `;
+}
+
+async function submitSettingsForm(e) {
+  e.preventDefault();
+  const biz = Object.assign({}, state.business, {
+    BusinessName: document.getElementById('setBizName').value.trim(),
+    GSTIN: document.getElementById('setGstin').value.trim(),
+    Mobile: document.getElementById('setMobile').value.trim(),
+    Address: document.getElementById('setAddr').value.trim()
+  });
+  const res = await apiCall('saveSettings', {
+    business: biz,
+    settings: {
+      merchant_upi_id: document.getElementById('setMerchantUpi').value.trim() || DEFAULT_MERCHANT_UPI,
+      invoice_template: document.getElementById('setTpl').value,
+      invoice_terms: document.getElementById('setTerms').value
+    }
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) {
+    state.business = biz;
+    state.settings.merchant_upi_id = document.getElementById('setMerchantUpi').value.trim() || DEFAULT_MERCHANT_UPI;
+    state.settings.invoice_template = document.getElementById('setTpl').value;
+    state.settings.invoice_terms = document.getElementById('setTerms').value;
+    document.getElementById('hdrShopName').textContent = biz.BusinessName;
+  }
+}
+
+async function runSeedDemo() {
+  const res = await apiCall('seedDemoData');
+  showToast(res.message, res.success ? 'success' : 'error');
+}
+
+function runClearDemo() {
+  showConfirmDialog('Remove Demo Data', 'Delete all [DEMO] products, customers, suppliers, and expenses?', async () => {
+    const res = await apiCall('clearDemoData');
+    showToast(res.message, res.success ? 'success' : 'error');
+  });
+}
+
+async function downloadJsonBackup() {
+  const res = await apiCall('backupData');
+  if (!res.success) return;
+  const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ShopDeshk_Backup_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  showToast('Backup file downloaded.', 'success');
+}
+
+async function renderNotificationsModule() {
+  const res = await apiCall('getNotifications');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Notifications (${list.length})</div>
+      <button class="btn btn-sm btn-outline" onclick="markAllNotifsRead()">Mark All Read</button>
+    </div>
+    ${list.length ? list.map(n => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(n.Title)}</div>
+          <div class="list-sub">${escapeHtml(n.Message)}</div>
+        </div>
+        <span class="badge ${String(n.IsRead)==='true'?'badge-info':'badge-warning'}">${String(n.IsRead)==='true'?'Read':'New'}</span>
+      </div>
+    `).join('') : '<div class="empty-state">All caught up! No notifications.</div>'}
+  `;
+}
+
+async function markAllNotifsRead() {
+  await apiCall('markNotificationRead', {});
+  document.getElementById('notifBadge').classList.add('hidden');
+  renderNotificationsModule();
+}
+
+async function renderAuditLogsModule() {
+  const res = await apiCall('getAuditLogs');
+  const logs = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header"><div class="section-title">Security Audit Logs</div></div>
+    ${logs.slice(0, 50).map(l => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(l.Action)} — ${escapeHtml(l.Module)}</div>
+          <div class="list-sub">${escapeHtml(l.Details)} • ${String(l.Timestamp).slice(0,19).replace('T',' ')}</div>
+        </div>
+        <span class="badge badge-info">${escapeHtml(l.UserName || l.UserID)}</span>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openQuickPaymentModal() {
+  openKhataEntryModal('CUSTOMER');
+}
+
+function openProfileModal() {
+  openModal('Account & Session', `
+    <div style="font-size:13px;margin-bottom:14px;background:var(--surface-soft);padding:12px;border-radius:12px;">
+      <div style="margin-bottom:4px;"><strong>User:</strong> ${escapeHtml(state.user?.name || '')} (${escapeHtml(state.user?.role || '')})</div>
+      <div style="margin-bottom:4px;"><strong>Shop:</strong> ${escapeHtml(state.business?.BusinessName || '')}</div>
+      <div style="margin-bottom:4px;"><strong>Active Branch:</strong> ${escapeHtml(state.branch?.BranchName || '')}</div>
+      <div style="font-size:11px;color:var(--success);font-weight:700;margin-top:6px;">● Connected to Apps Script Cloud</div>
+    </div>
+    <button class="btn btn-outline btn-block" style="margin-bottom:8px;" onclick="closeModal();navigateTo('branches')">Switch Branch</button>
+    <button class="btn btn-outline btn-block" style="margin-bottom:8px;" onclick="closeModal();openApiConfigModal()">API Connection Settings</button>
+    <button class="btn btn-danger btn-block" onclick="closeModal();logoutUser()">Logout Safely</button>
+  `);
+}
+
+function uploadFileToDrive(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const res = await apiCall('uploadFile', {
+        fileName: file.name,
+        mimeType: file.type,
+        base64: reader.result
+      });
+      if (res.success) resolve(res.data);
+      else resolve(null);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ============================================================================
+// SUPER ADMIN DASHBOARD VIEW
+// ============================================================================
+async function launchSuperAdmin() {
+  document.getElementById('authSection').classList.add('hidden');
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('superAdminShell').classList.remove('hidden');
+
+  const res = await apiCall('getSuperAdminDashboard');
+  if (!res.success) return;
+  const s = res.data.stats;
+  const businesses = res.data.businesses || [];
+
+  document.getElementById('saContainer').innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total Businesses</div><div class="kpi-val">${s.totalBusinesses}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Active Shops</div><div class="kpi-val" style="color:var(--success);">${s.activeBusinesses}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Users</div><div class="kpi-val">${s.totalUsers}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Branches</div><div class="kpi-val">${s.totalBranches}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Active Plans</div><div class="kpi-val" style="color:var(--primary);">${s.activeSubscriptions}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Expired Plans</div><div class="kpi-val" style="color:var(--danger);">${s.expiredSubscriptions}</div></div>
+    </div>
+
+    <div class="section-title" style="font-size:15px;margin-bottom:8px;">Registered Businesses</div>
+    ${businesses.map(b => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(b.BusinessName)} <span class="badge ${b.Status==='Active'?'badge-success':'badge-danger'}">${escapeHtml(b.Status)}</span></div>
+          <div class="list-sub">Owner: ${escapeHtml(b.OwnerName)} • 📞 ${escapeHtml(b.Mobile)} • ${escapeHtml(b.City || '')}</div>
+        </div>
+        <button class="btn btn-sm ${b.Status==='Active'?'btn-danger':'btn-success'}" onclick="toggleBizStatus('${b.BusinessID}', '${b.Status==='Active'?'Suspended':'Active'}')">
+          ${b.Status==='Active'?'Suspend':'Activate'}
+        </button>
+      </div>
+    `).join('')}
+  `;
+}
+
+async function toggleBizStatus(BusinessID, Status) {
+  const res = await apiCall('toggleBusinessStatus', { BusinessID, Status });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) launchSuperAdmin();
+}
+</script>
+</body>
+</html>
