@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ShopDeshk — Business Modules & Settings</title>
+<link rel="stylesheet" href="styles.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<div id="toastWrap" class="toast-wrap"></div>
+<div id="loader" class="loader-overlay hidden">
+  <div class="spinner"></div>
+  <div style="font-size:13px;font-weight:700;color:#1e1b4b;">Loading Module...</div>
+</div>
+
+<div class="app-shell">
+  <header class="topbar" id="moreTopbar">
+    <div class="topbar-left">
+      <a href="dashboard.html" class="topbar-logo">SD</a>
+      <div>
+        <div id="hdrShopName" class="topbar-shop">ShopDeshk</div>
+        <div class="topbar-branch"><span class="live-dot"></span> <span id="hdrBranchName">Main Branch</span></div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a class="icon-btn" title="Notifications" href="more.html?mod=notifications">🔔</a>
+      <button class="icon-btn" title="Account" onclick="openProfileModal()">👤</button>
+    </div>
+  </header>
+
+  <main id="mainContainer" class="main-content"></main>
+
+  <nav class="bottom-nav" id="moreBottomNav">
+    <a class="nav-item" data-tab="dashboard" href="dashboard.html"><span class="nav-ico">🏠</span><span>Home</span></a>
+    <a class="nav-item" data-tab="billing" href="billing.html"><span class="nav-ico">🧾</span><span>Billing</span></a>
+    <a class="nav-item" data-tab="stock" href="stock.html"><span class="nav-ico">📦</span><span>Stock</span></a>
+    <a class="nav-item" data-tab="khata" href="khata.html"><span class="nav-ico">📒</span><span>Khata</span></a>
+    <a class="nav-item active" data-tab="more" href="more.html"><span class="nav-ico">☰</span><span>More</span></a>
+  </nav>
+</div>
+
+<div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="modalTitle" style="font-size:16px;">Modal</strong>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div id="printArea" class="hidden"></div>
+
+<script src="app.js"></script>
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  if (!initAppShell('more')) return;
+  const params = new URLSearchParams(window.location.search);
+  const mod = params.get('mod') || '';
+  if (state.user?.role === 'SUPER_ADMIN' || mod === 'superadmin') {
+    renderSuperAdminConsole();
+  } else if (mod) {
+    openSubModule(mod);
+  } else {
+    renderMoreGrid();
+  }
+});
+
+function renderMoreGrid() {
+  const tiles = [
+    { id: 'sales', ico: '🧾', lbl: 'Sales Bills' },
+    { id: 'purchases', ico: '📥', lbl: 'Purchases' },
+    { id: 'customers', ico: '👥', lbl: 'Customers' },
+    { id: 'suppliers', ico: '🏭', lbl: 'Suppliers' },
+    { id: 'expenses', ico: '💸', lbl: 'Expenses' },
+    { id: 'cash', ico: '💵', lbl: 'Cash Book' },
+    { id: 'staff', ico: '🧑‍💼', lbl: 'Staff' },
+    { id: 'attendance', ico: '📅', lbl: 'Attendance' },
+    { id: 'salary', ico: '💳', lbl: 'Salary' },
+    { id: 'reports', ico: '📊', lbl: 'Reports' },
+    { id: 'coupons', ico: '🎟️', lbl: 'Coupons' },
+    { id: 'returns', ico: '↩️', lbl: 'Returns' },
+    { id: 'branches', ico: '🏪', lbl: 'Branches' },
+    { id: 'users', ico: '🔐', lbl: 'Users & Roles' },
+    { id: 'settings', ico: '⚙️', lbl: 'Settings & QR' },
+    { id: 'auditlogs', ico: '🛡️', lbl: 'Audit Logs' }
+  ];
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header"><div class="section-title">All Business Modules</div></div>
+    <div class="more-grid">
+      ${tiles.map(t => `
+        <div class="more-tile" onclick="openSubModule('${t.id}')">
+          <div class="more-tile-ico">${t.ico}</div>
+          <div class="more-tile-lbl">${t.lbl}</div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="card" style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
+      <div><strong>☕ Donate for Coffee</strong><div class="list-sub">Support free ShopDeshk development</div></div>
+      <button class="btn btn-sm btn-amber" onclick="openCoffeeDonationModal(false)">Donate ☕</button>
+    </div>
+  `;
+}
+
+function openSubModule(mod) {
+  const map = {
+    sales: renderSalesHistory,
+    purchases: renderPurchasesModule,
+    customers: renderCustomersModule,
+    suppliers: renderSuppliersModule,
+    expenses: renderExpensesModule,
+    cash: renderCashBookModule,
+    staff: renderStaffModule,
+    attendance: renderAttendanceModule,
+    salary: renderSalaryModule,
+    reports: renderReportsModule,
+    coupons: renderCouponsModule,
+    returns: renderReturnsModule,
+    branches: renderBranchesModule,
+    users: renderUsersModule,
+    settings: renderSettingsModule,
+    notifications: renderNotificationsModule,
+    auditlogs: renderAuditLogsModule
+  };
+  if (map[mod]) map[mod]();
+  else renderMoreGrid();
+}
+
+function backHeader(title, rightBtnHtml = '') {
+  return `
+    <div class="section-header">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn btn-sm btn-outline" onclick="renderMoreGrid()">←</button>
+        <div class="section-title">${title}</div>
+      </div>
+      ${rightBtnHtml}
+    </div>
+  `;
+}
+
+// --- SALES HISTORY ---
+async function renderSalesHistory() {
+  const res = await apiCall('getSales');
+  const sales = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Sales Invoices (${sales.length})`, `<a class="btn btn-sm btn-primary" href="billing.html">+ New Sale</a>`)}
+    ${sales.length ? sales.map(s => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(s.InvoiceNo)} — ${escapeHtml(s.CustomerName)}</div>
+          <div class="list-sub">${String(s.SaleDate).slice(0,10)} • ${escapeHtml(s.PaymentMode)} • <span class="badge ${s.Status==='Paid'?'badge-success':'badge-warning'}">${escapeHtml(s.Status)}</span></div>
+        </div>
+        <div style="text-align:right;">
+          <strong>${fmtMoney(s.GrandTotal)}</strong>
+          <div><button class="btn btn-sm btn-outline" style="margin-top:4px;" onclick="viewExistingInvoice('${s.SaleID}')">View Bill</button></div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No sales recorded yet.</div>'}
+  `;
+}
+
+async function viewExistingInvoice(saleId) {
+  const res = await apiCall('getSale', { SaleID: saleId });
+  if (res.success) showInvoiceSuccessModal(res.data.sale, res.data.items);
+}
+
+// --- PURCHASES ---
+async function renderPurchasesModule() {
+  const [purRes, supRes, prodRes] = await Promise.all([apiCall('getPurchases'), apiCall('getSuppliers', {}, true), apiCall('getProducts', {}, true)]);
+  saveCache('suppliers', supRes.data || []);
+  saveCache('products', prodRes.data || []);
+  const list = purRes.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Purchases (${list.length})`, `<button class="btn btn-sm btn-primary" onclick="openNewPurchaseModal()">+ Purchase</button>`)}
+    ${list.length ? list.map(p => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(p.SupplierName)} <span class="badge badge-info">${escapeHtml(p.SupplierInvoiceNo)}</span></div>
+          <div class="list-sub">${String(p.PurchaseDate).slice(0,10)} • Paid: ${fmtMoney(p.PaidAmount)} • Due: ${fmtMoney(p.DueAmount)}</div>
+        </div>
+        <strong>${fmtMoney(p.GrandTotal)}</strong>
+      </div>
+    `).join('') : '<div class="empty-state">No purchases recorded yet.</div>'}
+  `;
+}
+
+function openNewPurchaseModal() {
+  openModal('New Stock Purchase', `
+    <form onsubmit="submitPurchaseForm(event)">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Supplier</label>
+          <select id="purSup" class="form-control">
+            <option value="DIRECT">Direct Cash Supplier</option>
+            ${state.cache.suppliers.map(s => `<option value="${s.SupplierID}">${escapeHtml(s.Name)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Supplier Bill No</label><input id="purInvNo" class="form-control" placeholder="INV-001" /></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Product *</label>
+        <select id="purProd" class="form-control" required>
+          ${state.cache.products.map(p => `<option value="${p.ProductID}">${escapeHtml(p.Name)} (Curr: ${p.CurrentStock})</option>`).join('')}
+        </select>
+      </div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">Qty *</label><input id="purQty" type="number" class="form-control" value="1" min="1" required /></div>
+        <div class="form-group"><label class="form-label">Buy Price *</label><input id="purPrice" type="number" step="0.01" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">GST %</label><input id="purGst" type="number" class="form-control" value="0" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Payment Mode</label><select id="purMode" class="form-control"><option>Cash</option><option>UPI</option><option>Credit</option><option>Partial</option></select></div>
+        <div class="form-group"><label class="form-label">Paid Amount (₹)</label><input id="purPaid" type="number" step="0.01" class="form-control" value="0" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Purchase & Add Stock</button>
+    </form>
+  `);
+}
+
+async function submitPurchaseForm(e) {
+  e.preventDefault();
+  const supId = document.getElementById('purSup').value;
+  const supObj = state.cache.suppliers.find(s => s.SupplierID === supId);
+  const prodId = document.getElementById('purProd').value;
+  const prodObj = state.cache.products.find(p => p.ProductID === prodId);
+  const qty = Number(document.getElementById('purQty').value) || 1;
+  const price = Number(document.getElementById('purPrice').value) || 0;
+  const gst = Number(document.getElementById('purGst').value) || 0;
+  const total = qty * price * (1 + gst / 100);
+  const mode = document.getElementById('purMode').value;
+  let paid = Number(document.getElementById('purPaid').value) || 0;
+  if (mode !== 'Credit' && mode !== 'Partial' && paid === 0) paid = +total.toFixed(2);
+
+  const res = await apiCall('createPurchase', {
+    supplierId: supId,
+    supplierName: supObj ? supObj.Name : 'Direct Supplier',
+    supplierInvoiceNo: document.getElementById('purInvNo').value.trim(),
+    paymentMode: mode,
+    paidAmount: paid,
+    items: [{ productId: prodId, name: prodObj ? prodObj.Name : 'Product', qty, purchasePrice: price, gstRate: gst }]
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderPurchasesModule(); }
+}
+
+// --- CUSTOMERS ---
+async function renderCustomersModule() {
+  const res = await apiCall('getCustomers');
+  saveCache('customers', res.data || []);
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Customers (${state.cache.customers.length})`, `<button class="btn btn-sm btn-primary" onclick="openCustomerModal()">+ Customer</button>`)}
+    ${state.cache.customers.length ? state.cache.customers.map(c => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(c.Name)}</div>
+          <div class="list-sub">📞 ${escapeHtml(c.Mobile)} • Bought: ${fmtMoney(c.TotalPurchase)}</div>
+          <div class="list-sub">Paid: ${fmtMoney(c.TotalPaid)} • Due: <strong style="color:${Number(c.CurrentDue)>0?'var(--danger)':'var(--success)'};">${fmtMoney(c.CurrentDue)}</strong></div>
+        </div>
+        <a class="btn btn-sm btn-outline" href="khata.html">Khata</a>
+      </div>
+    `).join('') : '<div class="empty-state">No customers added yet.</div>'}
+  `;
+}
+
+function openCustomerModal() {
+  openModal('Add Customer', `
+    <form onsubmit="submitCustomerForm(event)">
+      <div class="form-group"><label class="form-label">Customer Name *</label><input id="cName" class="form-control" required /></div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Mobile *</label><input id="cMobile" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Opening Udhaar (₹)</label><input id="cOpen" type="number" class="form-control" value="0" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Address</label><input id="cAddr" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Customer</button>
+    </form>
+  `);
+}
+
+async function submitCustomerForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveCustomer', {
+    Name: document.getElementById('cName').value,
+    Mobile: document.getElementById('cMobile').value,
+    OpeningBalance: Number(document.getElementById('cOpen').value) || 0,
+    Address: document.getElementById('cAddr').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderCustomersModule(); }
+}
+
+// --- SUPPLIERS ---
+async function renderSuppliersModule() {
+  const res = await apiCall('getSuppliers');
+  saveCache('suppliers', res.data || []);
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Suppliers (${state.cache.suppliers.length})`, `<button class="btn btn-sm btn-primary" onclick="openSupplierModal()">+ Supplier</button>`)}
+    ${state.cache.suppliers.length ? state.cache.suppliers.map(s => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(s.Name)} ${s.Company ? '('+escapeHtml(s.Company)+')' : ''}</div>
+          <div class="list-sub">📞 ${escapeHtml(s.Mobile)} • Due: <strong style="color:var(--danger);">${fmtMoney(s.CurrentDue)}</strong></div>
+        </div>
+        <a class="btn btn-sm btn-outline" href="khata.html">Khata</a>
+      </div>
+    `).join('') : '<div class="empty-state">No suppliers added yet.</div>'}
+  `;
+}
+
+function openSupplierModal() {
+  openModal('Add Supplier', `
+    <form onsubmit="submitSupplierForm(event)">
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Contact Name *</label><input id="sName" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Company Name</label><input id="sComp" class="form-control" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Mobile *</label><input id="sMobile" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">GSTIN</label><input id="sGst" class="form-control" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Address</label><input id="sAddr" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Supplier</button>
+    </form>
+  `);
+}
+
+async function submitSupplierForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveSupplier', {
+    Name: document.getElementById('sName').value,
+    Company: document.getElementById('sComp').value,
+    Mobile: document.getElementById('sMobile').value,
+    GSTIN: document.getElementById('sGst').value,
+    Address: document.getElementById('sAddr').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderSuppliersModule(); }
+}
+
+// --- EXPENSES ---
+async function renderExpensesModule() {
+  const res = await apiCall('getExpenses');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Shop Expenses (${list.length})`, `<button class="btn btn-sm btn-primary" onclick="openExpenseModal()">+ Expense</button>`)}
+    ${list.length ? list.map(ex => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(ex.Category)} <span class="badge badge-warning">${escapeHtml(ex.PaymentMode)}</span></div>
+          <div class="list-sub">${escapeHtml(ex.Description || 'No notes')} • ${String(ex.ExpenseDate).slice(0,10)}</div>
+        </div>
+        <strong style="color:var(--danger);">${fmtMoney(ex.Amount)}</strong>
+      </div>
+    `).join('') : '<div class="empty-state">No expenses recorded yet.</div>'}
+  `;
+}
+
+function openExpenseModal() {
+  openModal('Record Expense', `
+    <form onsubmit="submitExpenseForm(event)">
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Category *</label><select id="exCat" class="form-control">${EXPENSE_CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select></div>
+        <div class="form-group"><label class="form-label">Amount (₹) *</label><input id="exAmt" type="number" step="0.01" class="form-control" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Payment Mode</label><select id="exMode" class="form-control"><option>Cash</option><option>UPI</option><option>Bank Transfer</option></select></div>
+        <div class="form-group"><label class="form-label">Date</label><input id="exDate" type="date" class="form-control" value="${new Date().toISOString().slice(0,10)}" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Description</label><input id="exDesc" class="form-control" /></div>
+      <div class="form-group"><label class="form-label">Receipt Attachment (Drive)</label><input id="exFile" type="file" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Expense</button>
+    </form>
+  `);
+}
+
+async function submitExpenseForm(e) {
+  e.preventDefault();
+  let attachmentUrl = '', attachmentFileId = '';
+  const f = document.getElementById('exFile');
+  if (f && f.files && f.files[0]) {
+    const up = await uploadFileToDrive(f.files[0]);
+    if (up) { attachmentUrl = up.url; attachmentFileId = up.fileId; }
+  }
+  const res = await apiCall('saveExpense', {
+    Category: document.getElementById('exCat').value,
+    Amount: Number(document.getElementById('exAmt').value),
+    PaymentMode: document.getElementById('exMode').value,
+    ExpenseDate: document.getElementById('exDate').value,
+    Description: document.getElementById('exDesc').value,
+    AttachmentURL: attachmentUrl,
+    AttachmentFileID: attachmentFileId
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderExpensesModule(); }
+}
+
+// --- CASH BOOK ---
+async function renderCashBookModule() {
+  const res = await apiCall('getCashTransactions');
+  if (!res.success) return;
+  const d = res.data;
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('FinFlow Cash Book', `<button class="btn btn-sm btn-primary" onclick="openCashEntryModal()">+ Entry</button>`)}
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Money In</div><div class="kpi-val" style="color:var(--success);">${fmtMoney(d.moneyIn)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Money Out</div><div class="kpi-val" style="color:var(--danger);">${fmtMoney(d.moneyOut)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Closing Balance</div><div class="kpi-val" style="color:var(--primary);">${fmtMoney(d.closingBalance)}</div></div>
+    </div>
+    ${d.transactions.map(t => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(t.Category)} <span class="badge ${t.Direction==='IN'?'badge-success':'badge-danger'}">${t.Direction}</span></div>
+          <div class="list-sub">${escapeHtml(t.Description)} • ${String(t.TxDate).slice(0,10)}</div>
+        </div>
+        <strong style="color:${t.Direction==='IN'?'var(--success)':'var(--danger)'};">${t.Direction==='IN'?'+':'-'}${fmtMoney(t.Amount)}</strong>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openCashEntryModal() {
+  openModal('Add Cash Book Entry', `
+    <form onsubmit="submitCashEntry(event)">
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Type</label><select id="cbDir" class="form-control"><option value="IN">Money In</option><option value="OUT">Money Out</option></select></div>
+        <div class="form-group"><label class="form-label">Amount (₹) *</label><input id="cbAmt" type="number" step="0.01" class="form-control" required /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Description</label><input id="cbDesc" class="form-control" required /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Entry</button>
+    </form>
+  `);
+}
+
+async function submitCashEntry(e) {
+  e.preventDefault();
+  const res = await apiCall('saveCashTransaction', {
+    Direction: document.getElementById('cbDir').value,
+    Amount: Number(document.getElementById('cbAmt').value),
+    Description: document.getElementById('cbDesc').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderCashBookModule(); }
+}
+
+// --- STAFF, ATTENDANCE, SALARY ---
+async function renderStaffModule() {
+  const res = await apiCall('getEmployees');
+  state.cache.employees = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Staff (${state.cache.employees.length})`, `<button class="btn btn-sm btn-primary" onclick="openEmployeeModal()">+ Staff</button>`)}
+    ${state.cache.employees.length ? state.cache.employees.map(emp => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(emp.Name)} <span class="badge badge-info">${escapeHtml(emp.Designation)}</span></div>
+          <div class="list-sub">📞 ${escapeHtml(emp.Mobile)} • Basic: ${fmtMoney(emp.BasicSalary)}/mo</div>
+        </div>
+        <span class="badge badge-success">${escapeHtml(emp.Status)}</span>
+      </div>
+    `).join('') : '<div class="empty-state">No staff added yet.</div>'}
+  `;
+}
+
+function openEmployeeModal() {
+  openModal('Add Staff Member', `
+    <form onsubmit="submitEmployeeForm(event)">
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Full Name *</label><input id="empName" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Mobile *</label><input id="empMob" class="form-control" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Designation</label><input id="empDesig" class="form-control" value="Sales Executive" /></div>
+        <div class="form-group"><label class="form-label">Monthly Salary (₹)</label><input id="empSal" type="number" class="form-control" value="10000" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Employee</button>
+    </form>
+  `);
+}
+
+async function submitEmployeeForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveEmployee', {
+    Name: document.getElementById('empName').value,
+    Mobile: document.getElementById('empMob').value,
+    Designation: document.getElementById('empDesig').value,
+    BasicSalary: Number(document.getElementById('empSal').value) || 0
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderStaffModule(); }
+}
+
+async function renderAttendanceModule() {
+  const [empRes, attRes] = await Promise.all([apiCall('getEmployees', {}, true), apiCall('getAttendance')]);
+  state.cache.employees = empRes.data || [];
+  const logs = attRes.data || [];
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Attendance (${today})`)}
+    <div class="card">
+      ${state.cache.employees.length ? state.cache.employees.map(emp => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+          <div><strong>${escapeHtml(emp.Name)}</strong></div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm btn-success" onclick="markAtt('${emp.EmployeeID}','Present')">P</button>
+            <button class="btn btn-sm btn-amber" onclick="markAtt('${emp.EmployeeID}','Half Day')">HD</button>
+            <button class="btn btn-sm btn-danger" onclick="markAtt('${emp.EmployeeID}','Absent')">A</button>
+          </div>
+        </div>
+      `).join('') : '<div class="empty-state">Add employees first in Staff module.</div>'}
+    </div>
+    ${logs.slice(0, 15).map(a => `<div class="list-item"><strong>${escapeHtml(a.EmployeeID)} • ${String(a.Date).slice(0,10)}</strong><span class="badge badge-info">${escapeHtml(a.Status)}</span></div>`).join('')}
+  `;
+}
+
+async function markAtt(empId, status) {
+  const res = await apiCall('saveAttendance', { EmployeeID: empId, Status: status, Date: new Date().toISOString().slice(0, 10) });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) renderAttendanceModule();
+}
+
+async function renderSalaryModule() {
+  const [empRes, salRes] = await Promise.all([apiCall('getEmployees', {}, true), apiCall('getSalaries')]);
+  state.cache.employees = empRes.data || [];
+  const sals = salRes.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Payroll & Salary', `<button class="btn btn-sm btn-primary" onclick="openPaySalaryModal()">+ Pay Salary</button>`)}
+    ${sals.length ? sals.map(s => `<div class="list-item"><div><strong>${escapeHtml(s.EmployeeID)}</strong> (${escapeHtml(s.MonthYear)})</div><strong>${fmtMoney(s.NetSalary)}</strong></div>`).join('') : '<div class="empty-state">No salary slips yet.</div>'}
+  `;
+}
+
+function openPaySalaryModal() {
+  openModal('Pay Staff Salary', `
+    <form onsubmit="submitSalaryForm(event)">
+      <div class="form-group"><label class="form-label">Employee</label><select id="salEmp" class="form-control">${state.cache.employees.map(e => `<option value="${e.EmployeeID}">${escapeHtml(e.Name)}</option>`).join('')}</select></div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Month</label><input id="salMonth" class="form-control" value="${new Date().toISOString().slice(0,7)}" /></div>
+        <div class="form-group"><label class="form-label">Basic Salary</label><input id="salBasic" type="number" class="form-control" value="${state.cache.employees[0]?.BasicSalary || 0}" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Bonus + Comm</label><input id="salBonus" type="number" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Deductions</label><input id="salDed" type="number" class="form-control" value="0" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Generate Slip & Pay</button>
+    </form>
+  `);
+}
+
+async function submitSalaryForm(e) {
+  e.preventDefault();
+  const res = await apiCall('saveSalary', {
+    EmployeeID: document.getElementById('salEmp').value,
+    MonthYear: document.getElementById('salMonth').value,
+    BasicSalary: Number(document.getElementById('salBasic').value) || 0,
+    Bonus: Number(document.getElementById('salBonus').value) || 0,
+    OtherDeduction: Number(document.getElementById('salDed').value) || 0
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderSalaryModule(); }
+}
+
+// --- REPORTS, COUPONS, RETURNS, BRANCHES, USERS, SETTINGS, LOGS ---
+async function renderReportsModule() {
+  const today = new Date().toISOString().slice(0, 10);
+  const res = await apiCall('getReports', { fromDate: today.slice(0, 8) + '01', toDate: today });
+  if (!res.success) return;
+  const r = res.data;
+  window._rep = r;
+  const sTot = r.sales.reduce((a, b) => a + (Number(b.GrandTotal) || 0), 0);
+  const pTot = r.purchases.reduce((a, b) => a + (Number(b.GrandTotal) || 0), 0);
+  const eTot = r.expenses.reduce((a, b) => a + (Number(b.Amount) || 0), 0);
+
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Business Reports', `<button class="btn btn-sm btn-outline" onclick="exportCsv()">Export CSV</button>`)}
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Month Sales</div><div class="kpi-val" style="color:var(--primary);">${fmtMoney(sTot)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Month Purchase</div><div class="kpi-val">${fmtMoney(pTot)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Month Expense</div><div class="kpi-val" style="color:var(--danger);">${fmtMoney(eTot)}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Est. Net Profit</div><div class="kpi-val" style="color:var(--success);">${fmtMoney(sTot - pTot - eTot)}</div></div>
+    </div>
+  `;
+}
+
+function exportCsv() {
+  const rows = window._rep?.sales || [];
+  if (!rows.length) { showToast('No sales rows to export.', 'info'); return; }
+  const h = Object.keys(rows[0]);
+  const csv = [h.join(','), ...rows.map(r => h.map(k => JSON.stringify(r[k] ?? '')).join(','))].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'ShopDeshk_Sales_Report.csv';
+  a.click();
+}
+
+async function renderCouponsModule() {
+  const res = await apiCall('getCoupons');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Discount Coupons', `<button class="btn btn-sm btn-primary" onclick="openCouponModal()">+ Coupon</button>`)}
+    ${list.map(c => `<div class="list-item"><strong>${escapeHtml(c.Code)}</strong><span class="badge badge-success">${c.DiscountValue}</span></div>`).join('') || '<div class="empty-state">No coupons yet.</div>'}
+  `;
+}
+
+function openCouponModal() {
+  openModal('Create Coupon', `
+    <form onsubmit="submitCoupon(event)">
+      <div class="form-group"><label class="form-label">Code *</label><input id="cpCode" class="form-control" required placeholder="SAVE10" /></div>
+      <div class="form-group"><label class="form-label">Discount Value *</label><input id="cpVal" type="number" class="form-control" required /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Coupon</button>
+    </form>
+  `);
+}
+
+async function submitCoupon(e) {
+  e.preventDefault();
+  const res = await apiCall('saveCoupon', { Code: document.getElementById('cpCode').value, DiscountValue: Number(document.getElementById('cpVal').value) });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderCouponsModule(); }
+}
+
+async function renderReturnsModule() {
+  const res = await apiCall('getSalesReturns');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Sales & Purchase Returns')}
+    ${list.map(r => `<div class="list-item"><div><strong>${escapeHtml(r.ProductName)}</strong> (Qty: ${r.Qty})</div><strong>${fmtMoney(r.RefundAmount)}</strong></div>`).join('') || '<div class="empty-state">No returns recorded.</div>'}
+  `;
+}
+
+async function renderBranchesModule() {
+  const res = await apiCall('getBranches');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Shop Branches', `<button class="btn btn-sm btn-primary" onclick="openBranchModal()">+ Branch</button>`)}
+    ${list.map(b => `
+      <div class="list-item">
+        <div><strong>${escapeHtml(b.BranchName)}</strong><div class="list-sub">${escapeHtml(b.City || '')}</div></div>
+        <button class="btn btn-sm btn-outline" onclick="switchBr('${b.BranchID}','${escapeHtml(b.BranchName)}')">Switch</button>
+      </div>
+    `).join('')}
+  `;
+}
+
+function openBranchModal() {
+  openModal('Create Branch', `
+    <form onsubmit="submitBranch(event)">
+      <div class="form-group"><label class="form-label">Branch Name *</label><input id="brName" class="form-control" required /></div>
+      <div class="form-group"><label class="form-label">City</label><input id="brCity" class="form-control" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Create Branch</button>
+    </form>
+  `);
+}
+
+async function submitBranch(e) {
+  e.preventDefault();
+  const res = await apiCall('saveBranch', { BranchName: document.getElementById('brName').value, City: document.getElementById('brCity').value });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); renderBranchesModule(); }
+}
+
+async function switchBr(branchId, branchName) {
+  const res = await apiCall('switchBranch', { branchId });
+  if (res.success) {
+    state.branch = { BranchID: branchId, BranchName: branchName };
+    localStorage.setItem('shopdeshk_branch', JSON.stringify(state.branch));
+    document.getElementById('hdrBranchName').textContent = branchName;
+    showToast('Switched to ' + branchName, 'success');
+  }
+}
+
+async function renderUsersModule() {
+  const res = await apiCall('getUsers');
+  const users = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Staff Users & Permissions')}
+    ${users.map(u => `<div class="list-item"><div><strong>${escapeHtml(u.Name)}</strong><div class="list-sub">${escapeHtml(u.Mobile)}</div></div><span class="badge badge-info">${escapeHtml(u.RoleID)}</span></div>`).join('')}
+  `;
+}
+
+async function renderSettingsModule() {
+  const res = await apiCall('getSettings');
+  if (res.success) {
+    state.settings = res.data;
+    localStorage.setItem('shopdeshk_settings', JSON.stringify(res.data));
+  }
+  const biz = state.settings.business || state.business || {};
+  const curTpl = state.settings.invoice_template || 'TPL-02';
+
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Shop, Invoice & Custom QR Settings')}
+    <div class="card">
+      <form onsubmit="submitSettingsForm(event)">
+        <div class="form-group"><label class="form-label">Shop Name</label><input id="setBizName" class="form-control" value="${escapeHtml(biz.BusinessName || '')}" /></div>
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">GSTIN</label><input id="setGstin" class="form-control" value="${escapeHtml(biz.GSTIN || '')}" /></div>
+          <div class="form-group"><label class="form-label">Mobile</label><input id="setMobile" class="form-control" value="${escapeHtml(biz.Mobile || '')}" /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Shop Address</label><input id="setAddr" class="form-control" value="${escapeHtml(biz.Address || '')}" /></div>
+        <div class="form-group">
+          <label class="form-label">Custom Bill Payment UPI ID (Default: mobileandmoreshop@ibl)</label>
+          <input id="setMerchantUpi" class="form-control" value="${escapeHtml(state.settings.merchant_upi_id || DEFAULT_MERCHANT_UPI)}" placeholder="mobileandmoreshop@ibl" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Default Invoice Template</label>
+          <select id="setTpl" class="form-control">
+            ${INVOICE_TEMPLATES.map(t => `<option value="${t.id}" ${t.id === curTpl ? 'selected' : ''}>${t.id}: ${t.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Invoice Footer Terms</label><input id="setTerms" class="form-control" value="${escapeHtml(state.settings.invoice_terms || '')}" /></div>
+        <button type="submit" class="btn btn-primary btn-block">Save Settings</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px;display:block;margin-bottom:8px;">Demo Data & Backup</strong>
+      <div class="grid-2">
+        <button class="btn btn-outline btn-sm" onclick="apiCall('seedDemoData').then(r=>showToast(r.message,'success'))">Load Demo Data</button>
+        <button class="btn btn-danger btn-sm" onclick="apiCall('clearDemoData').then(r=>showToast(r.message,'success'))">Clear Demo Data</button>
+      </div>
+    </div>
+  `;
+}
+
+async function submitSettingsForm(e) {
+  e.preventDefault();
+  const biz = Object.assign({}, state.business, {
+    BusinessName: document.getElementById('setBizName').value.trim(),
+    GSTIN: document.getElementById('setGstin').value.trim(),
+    Mobile: document.getElementById('setMobile').value.trim(),
+    Address: document.getElementById('setAddr').value.trim()
+  });
+  const upiVal = document.getElementById('setMerchantUpi').value.trim() || DEFAULT_MERCHANT_UPI;
+  const res = await apiCall('saveSettings', {
+    business: biz,
+    settings: {
+      merchant_upi_id: upiVal,
+      invoice_template: document.getElementById('setTpl').value,
+      invoice_terms: document.getElementById('setTerms').value
+    }
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) {
+    state.business = biz;
+    state.settings.merchant_upi_id = upiVal;
+    localStorage.setItem('shopdeshk_biz', JSON.stringify(biz));
+    localStorage.setItem('shopdeshk_settings', JSON.stringify(state.settings));
+    document.getElementById('hdrShopName').textContent = biz.BusinessName;
+  }
+}
+
+async function renderNotificationsModule() {
+  const res = await apiCall('getNotifications');
+  const list = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader(`Notifications (${list.length})`, `<button class="btn btn-sm btn-outline" onclick="apiCall('markNotificationRead',{}).then(()=>renderNotificationsModule())">Mark Read</button>`)}
+    ${list.map(n => `<div class="list-item"><div><strong>${escapeHtml(n.Title)}</strong><div class="list-sub">${escapeHtml(n.Message)}</div></div></div>`).join('') || '<div class="empty-state">No notifications.</div>'}
+  `;
+}
+
+async function renderAuditLogsModule() {
+  const res = await apiCall('getAuditLogs');
+  const logs = res.data || [];
+  document.getElementById('mainContainer').innerHTML = `
+    ${backHeader('Security Audit Logs')}
+    ${logs.slice(0, 40).map(l => `<div class="list-item"><div><strong>${escapeHtml(l.Action)} — ${escapeHtml(l.Module)}</strong><div class="list-sub">${escapeHtml(l.Details)}</div></div></div>`).join('')}
+  `;
+}
+
+async function renderSuperAdminConsole() {
+  document.getElementById('moreTopbar').style.background = 'var(--grad-card)';
+  document.getElementById('moreBottomNav').classList.add('hidden');
+  const res = await apiCall('getSuperAdminDashboard');
+  if (!res.success) return;
+  const s = res.data.stats;
+  const businesses = res.data.businesses || [];
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">Super Admin Console</div>
+      <button class="btn btn-sm btn-danger" onclick="logoutUser()">Logout</button>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Total Shops</div><div class="kpi-val">${s.totalBusinesses}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Active Shops</div><div class="kpi-val" style="color:var(--success);">${s.activeBusinesses}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Users</div><div class="kpi-val">${s.totalUsers}</div></div>
+      <div class="kpi-card"><div class="kpi-label">Branches</div><div class="kpi-val">${s.totalBranches}</div></div>
+    </div>
+    ${businesses.map(b => `
+      <div class="list-item">
+        <div><strong>${escapeHtml(b.BusinessName)}</strong><div class="list-sub">${escapeHtml(b.OwnerName)} • ${escapeHtml(b.Mobile)}</div></div>
+        <button class="btn btn-sm ${b.Status==='Active'?'btn-danger':'btn-success'}" onclick="apiCall('toggleBusinessStatus',{BusinessID:'${b.BusinessID}',Status:'${b.Status==='Active'?'Suspended':'Active'}'}).then(()=>renderSuperAdminConsole())">
+          ${b.Status==='Active'?'Suspend':'Activate'}
+        </button>
+      </div>
+    `).join('')}
+  `;
+}
+</script>
+</body>
+</html>

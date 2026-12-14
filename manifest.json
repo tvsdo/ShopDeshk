@@ -1,0 +1,16 @@
+{
+  "name": "ShopDeshk — POS, Inventory & Khata",
+  "short_name": "ShopDeshk",
+  "description": "Manage Your Shop. Grow Your Business.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/869/869636.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

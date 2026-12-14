@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ShopDeshk — Digital Khata Book</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="toastWrap" class="toast-wrap"></div>
+<div id="loader" class="loader-overlay hidden">
+  <div class="spinner"></div>
+  <div style="font-size:13px;font-weight:700;color:#1e1b4b;">Loading Khata Ledger...</div>
+</div>
+
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="dashboard.html" class="topbar-logo">SD</a>
+      <div>
+        <div id="hdrShopName" class="topbar-shop">ShopDeshk</div>
+        <div class="topbar-branch"><span class="live-dot"></span> <span id="hdrBranchName">Main Branch</span></div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a class="icon-btn" title="Notifications" href="more.html?mod=notifications">🔔</a>
+      <button class="icon-btn" title="Account" onclick="openProfileModal()">👤</button>
+    </div>
+  </header>
+
+  <main id="mainContainer" class="main-content">
+    <div class="empty-state">Loading Customer & Supplier Khata...</div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" data-tab="dashboard" href="dashboard.html"><span class="nav-ico">🏠</span><span>Home</span></a>
+    <a class="nav-item" data-tab="billing" href="billing.html"><span class="nav-ico">🧾</span><span>Billing</span></a>
+    <a class="nav-item" data-tab="stock" href="stock.html"><span class="nav-ico">📦</span><span>Stock</span></a>
+    <a class="nav-item active" data-tab="khata" href="khata.html"><span class="nav-ico">📒</span><span>Khata</span></a>
+    <a class="nav-item" data-tab="more" href="more.html"><span class="nav-ico">☰</span><span>More</span></a>
+  </nav>
+</div>
+
+<div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="modalTitle" style="font-size:16px;">Modal</strong>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div id="printArea" class="hidden"></div>
+
+<script src="app.js"></script>
+<script>
+let activePartyType = 'CUSTOMER';
+
+window.addEventListener('DOMContentLoaded', () => {
+  if (!initAppShell('khata')) return;
+  loadKhataPage('CUSTOMER');
+});
+
+async function loadKhataPage(partyType = 'CUSTOMER') {
+  activePartyType = partyType;
+  const [custRes, supRes, khataRes] = await Promise.all([
+    apiCall('getCustomers', {}, true),
+    apiCall('getSuppliers', {}, true),
+    apiCall('getKhata', { partyType })
+  ]);
+  saveCache('customers', custRes.data || []);
+  saveCache('suppliers', supRes.data || []);
+  const txs = khataRes.data || [];
+
+  const parties = partyType === 'CUSTOMER' ? state.cache.customers : state.cache.suppliers;
+  const totalDue = parties.reduce((a, b) => a + (Number(b.CurrentDue) || 0), 0);
+
+  document.getElementById('mainContainer').innerHTML = `
+    <div class="section-header">
+      <div class="section-title">FinFlow Khata Ledger</div>
+      <button class="btn btn-sm btn-primary" onclick="openKhataEntryModal('${partyType}')">+ Khata Entry</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn ${partyType === 'CUSTOMER' ? 'active' : ''}" onclick="loadKhataPage('CUSTOMER')">Customer Khata</button>
+      <button class="tab-btn ${partyType === 'SUPPLIER' ? 'active' : ''}" onclick="loadKhataPage('SUPPLIER')">Supplier Khata</button>
+    </div>
+
+    <div class="finflow-hero-card">
+      <div class="hero-eyebrow">Total ${partyType === 'CUSTOMER' ? 'Customer Receivable' : 'Supplier Payable'}</div>
+      <div class="hero-amount" style="margin-bottom:0;">${fmtMoney(totalDue)}</div>
+    </div>
+
+    <div class="section-title" style="font-size:14px;margin:10px 0 6px;">Party Balances</div>
+    ${parties.length ? parties.map(p => {
+      const id = partyType === 'CUSTOMER' ? p.CustomerID : p.SupplierID;
+      return `
+        <div class="list-item">
+          <div>
+            <div class="list-title">${escapeHtml(p.Name)}</div>
+            <div class="list-sub">📞 ${escapeHtml(p.Mobile)} • Opening: ${fmtMoney(p.OpeningBalance)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:15px;font-weight:800;color:${Number(p.CurrentDue) > 0 ? 'var(--danger)' : 'var(--success)'};">${fmtMoney(p.CurrentDue)}</div>
+            <button class="btn btn-sm btn-outline" style="margin-top:4px;" onclick="viewPartyStatement('${partyType}', '${id}')">Statement</button>
+          </div>
+        </div>
+      `;
+    }).join('') : '<div class="empty-state">No parties found. Add customers or suppliers in More menu.</div>'}
+
+    <div class="section-title" style="font-size:14px;margin:14px 0 6px;">Recent Khata Timeline</div>
+    ${txs.length ? txs.slice(0, 25).map(t => `
+      <div class="list-item">
+        <div>
+          <div class="list-title">${escapeHtml(t.CustomerName || t.SupplierName)} <span class="badge ${t.TxType === 'Udhaar' ? 'badge-danger' : 'badge-success'}">${escapeHtml(t.TxType)}</span></div>
+          <div class="list-sub">${escapeHtml(t.Note)} • ${String(t.TxDate).slice(0,10)}</div>
+        </div>
+        <div style="text-align:right;">
+          <strong>${fmtMoney(t.Amount)}</strong>
+          <div class="list-sub">Due: ${fmtMoney(t.BalanceAfter)}</div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-state">No Khata transactions recorded yet.</div>'}
+  `;
+}
+
+function openKhataEntryModal(partyType = 'CUSTOMER') {
+  const list = partyType === 'CUSTOMER' ? state.cache.customers : state.cache.suppliers;
+  openModal(`${partyType === 'CUSTOMER' ? 'Customer' : 'Supplier'} Khata Entry`, `
+    <form onsubmit="submitKhataEntry(event, '${partyType}')">
+      <div class="form-group">
+        <label class="form-label">Select Party *</label>
+        <select id="khPartyId" class="form-control" required>
+          ${list.map(p => {
+            const id = partyType === 'CUSTOMER' ? p.CustomerID : p.SupplierID;
+            return `<option value="${id}">${escapeHtml(p.Name)} (Due: ${fmtMoney(p.CurrentDue)})</option>`;
+          }).join('')}
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Transaction Type</label>
+          <select id="khTxType" class="form-control">
+            <option value="Payment">Payment Received / Paid</option>
+            <option value="Udhaar">Udhaar (Credit Given)</option>
+            <option value="Jama">Jama (Deposit / Advance)</option>
+            <option value="Adjustment">Adjustment</option>
+            <option value="Refund">Refund</option>
+          </select>
+        </div>
+        <div class="form-group"><label class="form-label">Amount (₹) *</label><input id="khAmount" type="number" step="0.01" class="form-control" required /></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group"><label class="form-label">Payment Mode</label><select id="khMode" class="form-control"><option>Cash</option><option>UPI</option><option>Bank Transfer</option></select></div>
+        <div class="form-group"><label class="form-label">Date</label><input id="khDate" type="date" class="form-control" value="${new Date().toISOString().slice(0,10)}" /></div>
+      </div>
+      <div class="form-group"><label class="form-label">Note / Details</label><input id="khNote" class="form-control" placeholder="Remarks" /></div>
+      <button type="submit" class="btn btn-primary btn-block">Save Khata Entry</button>
+    </form>
+  `);
+}
+
+async function submitKhataEntry(e, partyType) {
+  e.preventDefault();
+  const res = await apiCall('addKhataTransaction', {
+    partyType,
+    partyId: document.getElementById('khPartyId').value,
+    txType: document.getElementById('khTxType').value,
+    amount: Number(document.getElementById('khAmount').value),
+    paymentMode: document.getElementById('khMode').value,
+    txDate: document.getElementById('khDate').value,
+    note: document.getElementById('khNote').value
+  });
+  showToast(res.message, res.success ? 'success' : 'error');
+  if (res.success) { closeModal(); loadKhataPage(partyType); }
+}
+
+async function viewPartyStatement(partyType, partyId) {
+  const res = await apiCall('getKhata', { partyType, partyId });
+  if (!res.success) return;
+  const list = partyType === 'CUSTOMER' ? state.cache.customers : state.cache.suppliers;
+  const party = list.find(p => (partyType === 'CUSTOMER' ? p.CustomerID : p.SupplierID) === partyId) || {};
+  const rows = res.data || [];
+
+  const waText = encodeURIComponent(`Hello ${party.Name}, your current balance due at ${state.business?.BusinessName || 'ShopDeshk'} is ${fmtMoney(party.CurrentDue)}. Pay via UPI: ${getActiveMerchantUpi()}`);
+  const waLink = party.Mobile ? `https://wa.me/91${String(party.Mobile).replace(/\D/g,'')}?text=${waText}` : `https://wa.me/?text=${waText}`;
+
+  openModal(`Statement: ${party.Name}`, `
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <button class="btn btn-sm btn-primary" onclick="printStatement()">🖨️ Print / PDF</button>
+      <a class="btn btn-sm btn-success" href="${waLink}" target="_blank" rel="noopener">💬 Send Reminder</a>
+    </div>
+    <div id="stmtPrintBox">
+      <div style="margin-bottom:8px;">
+        <strong>${escapeHtml(state.business?.BusinessName || 'ShopDeshk')}</strong> — Ledger Statement<br/>
+        <span style="font-size:12px;">Party: ${escapeHtml(party.Name)} (${escapeHtml(party.Mobile)}) | Due: <strong>${fmtMoney(party.CurrentDue)}</strong></span>
+      </div>
+      <table>
+        <thead><tr><th>Date</th><th>Type</th><th>Note</th><th>Amount</th><th>Balance</th></tr></thead>
+        <tbody>
+          ${rows.map(r => `
+            <tr>
+              <td>${String(r.TxDate).slice(0,10)}</td>
+              <td>${escapeHtml(r.TxType)}</td>
+              <td>${escapeHtml(r.Note)}</td>
+              <td>${fmtMoney(r.Amount)}</td>
+              <td><strong>${fmtMoney(r.BalanceAfter)}</strong></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `);
+}
+
+function printStatement() {
+  const pa = document.getElementById('printArea');
+  pa.innerHTML = document.getElementById('stmtPrintBox').innerHTML;
+  pa.classList.remove('hidden');
+  window.print();
+  pa.classList.add('hidden');
+}
+</script>
+</body>
+</html>

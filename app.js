@@ -1,0 +1,707 @@
+// ============================================================================
+// ShopDeshk Shared Multi-Page Runtime (app.js)
+// Connected Web App URL: https://script.google.com/macros/s/AKfycbwRaHOQ5VHJwE9B-smBxtaUpURmvtoWXCYk0iYz3Etq7DrNCpXj7e2WArTX8aGrIdXG/exec
+// ============================================================================
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbwRaHOQ5VHJwE9B-smBxtaUpURmvtoWXCYk0iYz3Etq7DrNCpXj7e2WArTX8aGrIdXG/exec';
+const DEFAULT_MERCHANT_UPI = 'mobileandmoreshop@ibl';
+const COFFEE_DONATION_UPI = 'mobileandmoreshop@ibl';
+
+if (!localStorage.getItem('shopdeshk_api_url') || localStorage.getItem('shopdeshk_api_url').includes('YOUR_GOOGLE_APPS_SCRIPT')) {
+  localStorage.setItem('shopdeshk_api_url', DEFAULT_API_URL);
+}
+
+const state = {
+  apiUrl: localStorage.getItem('shopdeshk_api_url') || DEFAULT_API_URL,
+  token: localStorage.getItem('shopdeshk_token') || '',
+  user: JSON.parse(localStorage.getItem('shopdeshk_user') || 'null'),
+  business: JSON.parse(localStorage.getItem('shopdeshk_biz') || 'null'),
+  branch: JSON.parse(localStorage.getItem('shopdeshk_branch') || 'null'),
+  branches: JSON.parse(localStorage.getItem('shopdeshk_branches') || '[]'),
+  settings: JSON.parse(localStorage.getItem('shopdeshk_settings') || '{}'),
+  cache: {
+    products: JSON.parse(localStorage.getItem('shopdeshk_cache_products') || '[]'),
+    customers: JSON.parse(localStorage.getItem('shopdeshk_cache_customers') || '[]'),
+    suppliers: JSON.parse(localStorage.getItem('shopdeshk_cache_suppliers') || '[]'),
+    employees: []
+  },
+  posCart: JSON.parse(localStorage.getItem('shopdeshk_pos_cart') || '[]')
+};
+
+function saveCartState() {
+  localStorage.setItem('shopdeshk_pos_cart', JSON.stringify(state.posCart));
+}
+
+function saveCache(key, arr) {
+  state.cache[key] = arr || [];
+  try { localStorage.setItem('shopdeshk_cache_' + key, JSON.stringify(state.cache[key])); } catch (e) {}
+}
+
+const INVOICE_TEMPLATES = [
+  { id: 'TPL-01', name: 'FinFlow Indigo Pro', accent: '#4f46e5', style: 'clean' },
+  { id: 'TPL-02', name: 'Thermal 80mm Receipt', accent: '#0f172a', style: 'thermal' },
+  { id: 'TPL-03', name: 'Modern Corporate Blue', accent: '#1d4ed8', style: 'boxed' },
+  { id: 'TPL-04', name: 'Minimalist Monochrome', accent: '#334155', style: 'minimal' },
+  { id: 'TPL-05', name: 'Royal Emerald Ledger', accent: '#047857', style: 'striped' },
+  { id: 'TPL-06', name: 'Amber Wholesale Bill', accent: '#b45309', style: 'boxed' },
+  { id: 'TPL-07', name: 'Compact A5 Half-Page', accent: '#4338ca', style: 'compact' },
+  { id: 'TPL-08', name: 'Detailed Tax Breakdown', accent: '#0f766e', style: 'taxheavy' },
+  { id: 'TPL-09', name: 'Elegant Crimson Boutique', accent: '#be123c', style: 'clean' },
+  { id: 'TPL-10', name: 'Bold Vyapar Executive', accent: '#1e293b', style: 'striped' }
+];
+
+const EXPENSE_CATEGORIES = [
+  'Rent', 'Electricity', 'Internet', 'Salary', 'Transport',
+  'Marketing', 'Maintenance', 'Packaging', 'Miscellaneous'
+];
+
+// ============================================================================
+// UI HELPERS (TOAST, MODAL, CONFIRM, LOADER)
+// ============================================================================
+function showToast(msg, type = 'info') {
+  const wrap = document.getElementById('toastWrap');
+  if (!wrap) return;
+  const el = document.createElement('div');
+  el.className = `toast toast-${type}`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.remove(); }, 3400);
+}
+
+function setLoading(flag) {
+  const el = document.getElementById('loader');
+  if (el) el.classList.toggle('hidden', !flag);
+}
+
+function openModal(title, html) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = html;
+  document.getElementById('modalBackdrop').classList.remove('hidden');
+}
+
+function closeModal() {
+  stopCameraScanner();
+  const mb = document.getElementById('modalBackdrop');
+  if (mb) mb.classList.add('hidden');
+}
+
+function showConfirmDialog(title, message, onConfirm) {
+  openModal(title, `
+    <p style="font-size:14px;color:var(--text);margin-bottom:16px;">${escapeHtml(message)}</p>
+    <div class="grid-2">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button id="confirmYesBtn" class="btn btn-danger">Confirm</button>
+    </div>
+  `);
+  document.getElementById('confirmYesBtn').onclick = () => {
+    closeModal();
+    onConfirm();
+  };
+}
+
+function escapeHtml(str) {
+  return String(str === undefined || str === null ? '' : str)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmtMoney(num) {
+  const cur = (state.settings && state.settings.currency_symbol) || '₹';
+  return cur + (Number(num) || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+// ============================================================================
+// API CLIENT (CORS-SAFE POST + GET FALLBACK)
+// ============================================================================
+async function apiCall(action, data = {}, silent = false) {
+  if (!state.apiUrl || !state.apiUrl.startsWith('https://')) {
+    showToast('Please configure Apps Script Web App URL.', 'error');
+    return { success: false, message: 'API URL not configured.' };
+  }
+  if (!silent) setLoading(true);
+  try {
+    const payload = Object.assign({}, data, { action, token: state.token });
+    const bodyStr = JSON.stringify(payload);
+    let text = '';
+
+    try {
+      const res = await fetch(state.apiUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: bodyStr
+      });
+      text = await res.text();
+    } catch (postErr) {
+      if (bodyStr.length < 3500) {
+        const qs = new URLSearchParams();
+        Object.keys(payload).forEach(k => {
+          const v = payload[k];
+          qs.append(k, (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? ''));
+        });
+        const getRes = await fetch(`${state.apiUrl}?${qs.toString()}`, { method: 'GET', redirect: 'follow' });
+        text = await getRes.text();
+      } else {
+        throw postErr;
+      }
+    }
+
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch (parseErr) {
+      throw new Error('Server returned HTML instead of JSON. Ensure Web App access is set to "Anyone".');
+    }
+
+    if (!silent) setLoading(false);
+
+    if (json.code === 'UNAUTHORIZED') {
+      showToast('Session expired. Redirecting to login...', 'error');
+      clearSessionAndGoLogin();
+      return json;
+    }
+    return json;
+  } catch (err) {
+    if (!silent) setLoading(false);
+    showToast(err.message || 'Unable to connect. Please try again.', 'error');
+    return { success: false, message: err.message || 'Connection failed' };
+  }
+}
+
+// ============================================================================
+// SESSION GUARD & HEADER SHELL INITIALIZATION
+// ============================================================================
+function persistSession(data) {
+  state.token = data.token;
+  state.user = data.user;
+  state.business = data.business || null;
+  state.branch = data.branch || null;
+  state.branches = data.branches || (data.branch ? [data.branch] : []);
+
+  localStorage.setItem('shopdeshk_token', state.token);
+  localStorage.setItem('shopdeshk_user', JSON.stringify(state.user));
+  localStorage.setItem('shopdeshk_biz', JSON.stringify(state.business));
+  localStorage.setItem('shopdeshk_branch', JSON.stringify(state.branch));
+  localStorage.setItem('shopdeshk_branches', JSON.stringify(state.branches));
+}
+
+function clearSessionAndGoLogin() {
+  localStorage.removeItem('shopdeshk_token');
+  localStorage.removeItem('shopdeshk_user');
+  localStorage.removeItem('shopdeshk_biz');
+  localStorage.removeItem('shopdeshk_branch');
+  window.location.href = 'index.html';
+}
+
+async function logoutUser() {
+  await apiCall('logout', {}, true);
+  clearSessionAndGoLogin();
+}
+
+function initAppShell(activeTab) {
+  if (!state.token || !state.user) {
+    window.location.href = 'index.html';
+    return false;
+  }
+  const shopEl = document.getElementById('hdrShopName');
+  const brEl = document.getElementById('hdrBranchName');
+  if (shopEl) shopEl.textContent = state.business ? state.business.BusinessName : 'ShopDeshk';
+  if (brEl) brEl.textContent = state.branch ? state.branch.BranchName : 'Main Branch';
+
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.getAttribute('data-tab') === activeTab);
+  });
+
+  // Refresh settings silently
+  apiCall('getSettings', {}, true).then(res => {
+    if (res.success && res.data) {
+      state.settings = res.data;
+      localStorage.setItem('shopdeshk_settings', JSON.stringify(res.data));
+      if (res.data.business) {
+        state.business = res.data.business;
+        localStorage.setItem('shopdeshk_biz', JSON.stringify(res.data.business));
+        if (shopEl) shopEl.textContent = state.business.BusinessName;
+      }
+    }
+  });
+  return true;
+}
+
+function openProfileModal() {
+  openModal('Account & Session', `
+    <div style="font-size:13px;margin-bottom:14px;background:var(--surface-soft);padding:12px;border-radius:12px;">
+      <div style="margin-bottom:4px;"><strong>User:</strong> ${escapeHtml(state.user?.name || state.user?.email || '')} (${escapeHtml(state.user?.role || '')})</div>
+      <div style="margin-bottom:4px;"><strong>Shop:</strong> ${escapeHtml(state.business?.BusinessName || 'Platform Admin')}</div>
+      <div style="margin-bottom:4px;"><strong>Active Branch:</strong> ${escapeHtml(state.branch?.BranchName || 'All')}</div>
+      <div style="font-size:11px;color:var(--success);font-weight:700;margin-top:6px;">● Connected to Apps Script Cloud</div>
+    </div>
+    <a class="btn btn-outline btn-block" style="margin-bottom:8px;" href="more.html?mod=branches">Switch Branch</a>
+    <a class="btn btn-outline btn-block" style="margin-bottom:8px;" href="more.html?mod=settings">Shop & QR Settings</a>
+    <button class="btn btn-danger btn-block" onclick="logoutUser()">Logout Safely</button>
+  `);
+}
+
+// ============================================================================
+// CUSTOM UPI PAYMENT QR & COFFEE DONATION ENGINE
+// ============================================================================
+function getActiveMerchantUpi() {
+  return (state.settings && state.settings.merchant_upi_id && state.settings.merchant_upi_id.trim())
+    ? state.settings.merchant_upi_id.trim()
+    : DEFAULT_MERCHANT_UPI;
+}
+
+function buildUpiUri(upiId, payeeName, amount = 0, note = 'Bill Payment') {
+  const pa = encodeURIComponent(upiId || DEFAULT_MERCHANT_UPI);
+  const pn = encodeURIComponent(payeeName || 'ShopDeshk');
+  const tn = encodeURIComponent(note);
+  const am = Number(amount) > 0 ? `&am=${Number(amount).toFixed(2)}` : '';
+  return `upi://pay?pa=${pa}&pn=${pn}${am}&cu=INR&tn=${tn}`;
+}
+
+function renderUpiQrCode(elementId, upiId, payeeName, amount = 0, note = 'Payment', size = 140) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  el.innerHTML = '';
+  const upiString = buildUpiUri(upiId, payeeName, amount, note);
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(el, {
+      text: upiString,
+      width: size,
+      height: size,
+      colorDark: '#0f172a',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    el.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(upiString)}" width="${size}" height="${size}" alt="UPI QR" />`;
+  }
+}
+
+function trackBillAndCheckDonationPopup() {
+  let billCount = parseInt(localStorage.getItem('shopdeshk_bill_counter') || '0', 10) + 1;
+  localStorage.setItem('shopdeshk_bill_counter', String(billCount));
+  if (billCount === 2 || (billCount > 2 && (billCount - 2) % 3 === 0)) {
+    setTimeout(() => openCoffeeDonationModal(true), 800);
+  }
+}
+
+function openCoffeeDonationModal(isAutoPrompt = false) {
+  openModal('☕ Donate for Coffee — Support ShopDeshk', `
+    <div style="text-align:center;">
+      <div style="font-size:34px;margin-bottom:4px;">☕💛</div>
+      <div style="font-size:16px;font-weight:800;color:#78350f;">
+        ${isAutoPrompt ? 'Enjoying Fast Billing on ShopDeshk?' : 'Buy the Developer a Coffee!'}
+      </div>
+      <p style="font-size:12px;color:var(--text-secondary);margin:6px 0 12px;line-height:1.45;">
+        ShopDeshk gives you POS, Barcode Scanner, Thermal Print, Khata & Inventory <strong>100% Free</strong>.
+        Your small coffee contribution keeps the app free for every shopkeeper!
+      </p>
+      <div style="display:flex;justify-content:center;gap:6px;margin-bottom:10px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="updateCoffeeQrAmount(29)">₹29</button>
+        <button type="button" class="btn btn-sm btn-amber" onclick="updateCoffeeQrAmount(49)">₹49 ☕</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="updateCoffeeQrAmount(99)">₹99</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="updateCoffeeQrAmount(0)">Any ₹</button>
+      </div>
+      <div class="qr-canvas-box"><div id="modalCoffeeQrCanvas"></div></div>
+      <div style="font-size:12px;font-weight:800;color:var(--text);margin-top:4px;">
+        UPI ID: <span style="color:var(--primary);">${COFFEE_DONATION_UPI}</span>
+      </div>
+      <div id="coffeeQrAmtLabel" style="font-size:11px;color:var(--muted);margin-bottom:12px;">Scan with PhonePe, GPay, Paytm or BHIM</div>
+      <div class="grid-2">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Continue App →</button>
+        <a id="coffeeUpiDeepLink" class="btn btn-primary" href="${buildUpiUri(COFFEE_DONATION_UPI, 'ShopDeshk Coffee', 49, 'Donate for Coffee')}">Pay via UPI App</a>
+      </div>
+    </div>
+  `);
+  setTimeout(() => renderUpiQrCode('modalCoffeeQrCanvas', COFFEE_DONATION_UPI, 'ShopDeshk Coffee', 49, 'Donate for Coffee', 165), 80);
+}
+
+function updateCoffeeQrAmount(amt) {
+  renderUpiQrCode('modalCoffeeQrCanvas', COFFEE_DONATION_UPI, 'ShopDeshk Coffee', amt, 'Donate for Coffee', 165);
+  const lbl = document.getElementById('coffeeQrAmtLabel');
+  if (lbl) lbl.textContent = amt > 0 ? `Selected Support Amount: ₹${amt}` : 'Scan & enter any amount in your UPI app';
+  const link = document.getElementById('coffeeUpiDeepLink');
+  if (link) link.href = buildUpiUri(COFFEE_DONATION_UPI, 'ShopDeshk Coffee', amt, 'Donate for Coffee');
+}
+
+// ============================================================================
+// CAMERA BARCODE SCANNER & THERMAL PRINT 58MM/80MM ENGINE
+// ============================================================================
+let activeScanner = null;
+
+function playScanBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1046, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.11);
+  } catch (e) {}
+}
+
+function stopCameraScanner() {
+  if (activeScanner) {
+    try { activeScanner.stop().then(() => activeScanner.clear()).catch(() => {}); } catch (e) {}
+    activeScanner = null;
+  }
+}
+
+function openCameraBarcodeScanner(onCodeDetected, title = '📷 Scan Product Barcode') {
+  openModal(title, `
+    <div id="qrReaderBox"></div>
+    <p style="font-size:12px;color:var(--muted);text-align:center;margin:10px 0;">
+      Point your phone camera at the barcode (EAN-13, UPC, Code-128, QR)
+    </p>
+    <div class="grid-2" style="margin-top:8px;">
+      <input id="manualBarcodeInput" class="form-control" placeholder="Or type barcode manually..." />
+      <button class="btn btn-primary" id="manualBarcodeBtn">Add Code</button>
+    </div>
+  `);
+
+  document.getElementById('manualBarcodeBtn').onclick = () => {
+    const code = document.getElementById('manualBarcodeInput')?.value.trim();
+    if (!code) return;
+    closeModal();
+    onCodeDetected(code);
+  };
+
+  setTimeout(() => {
+    try {
+      if (typeof Html5Qrcode === 'undefined') {
+        document.getElementById('qrReaderBox').innerHTML = '<div style="color:#fff;padding:24px;text-align:center;font-size:13px;">Enter barcode manually below.</div>';
+        return;
+      }
+      activeScanner = new Html5Qrcode('qrReaderBox');
+      let lastScanTime = 0;
+      activeScanner.start(
+        { facingMode: 'environment' },
+        { fps: 12, qrbox: { width: 250, height: 140 } },
+        (decodedText) => {
+          const now = Date.now();
+          if (now - lastScanTime < 1400) return;
+          lastScanTime = now;
+          onCodeDetected(decodedText);
+        },
+        () => {}
+      ).catch(() => {
+        document.getElementById('qrReaderBox').innerHTML = '<div style="color:#fca5a5;padding:20px;text-align:center;font-size:13px;">Camera unavailable or blocked. Type barcode below.</div>';
+      });
+    } catch (e) {}
+  }, 150);
+}
+
+function calcCartGrandTotal() {
+  let tot = 0;
+  state.posCart.forEach(it => {
+    const base = it.qty * it.price;
+    tot += base + (base * ((Number(it.gstRate) || 0) / 100));
+  });
+  return +tot.toFixed(2);
+}
+
+function addToPosCart(productId) {
+  const prod = state.cache.products.find(p => p.ProductID === productId);
+  if (!prod) return;
+  const existing = state.posCart.find(c => c.productId === productId);
+  if (existing) {
+    existing.qty += 1;
+  } else {
+    state.posCart.push({
+      productId: prod.ProductID,
+      name: prod.Name,
+      qty: 1,
+      price: Number(prod.SellingPrice) || 0,
+      discount: 0,
+      gstRate: Number(prod.GSTRate) || 0
+    });
+  }
+  saveCartState();
+}
+
+function buildThermalReceiptHtml(sale, items, paperWidth = '80mm') {
+  const biz = state.business || {};
+  const terms = state.settings.invoice_terms || 'Thank you! Visit again.';
+  const widthClass = paperWidth === '58mm' ? 'thermal-58' : 'thermal-80';
+  const totalQty = items.reduce((a, b) => a + (Number(b.Qty) || 0), 0);
+  const upiId = getActiveMerchantUpi();
+  const payAmt = Number(sale.DueAmount) > 0 ? Number(sale.DueAmount) : Number(sale.GrandTotal);
+  const upiUri = buildUpiUri(upiId, biz.BusinessName || 'ShopDeshk', payAmt, 'Bill ' + sale.InvoiceNo);
+
+  return `
+    <div class="thermal-receipt ${widthClass}">
+      <div style="text-align:center;">
+        <div style="font-size:15px;font-weight:900;text-transform:uppercase;">${escapeHtml(biz.BusinessName || 'SHOPDESHK STORE')}</div>
+        ${biz.Address ? `<div>${escapeHtml(biz.Address)} ${escapeHtml(biz.City || '')}</div>` : ''}
+        ${biz.Mobile ? `<div>Ph: ${escapeHtml(biz.Mobile)}</div>` : ''}
+        ${biz.GSTIN ? `<div>GSTIN: ${escapeHtml(biz.GSTIN)}</div>` : ''}
+      </div>
+      <div class="thermal-divider"></div>
+      <div style="display:flex;justify-content:space-between;">
+        <span>Bill: <strong>${escapeHtml(sale.InvoiceNo)}</strong></span>
+        <span>${escapeHtml(String(sale.SaleDate).slice(0,10))}</span>
+      </div>
+      <div>Cust: ${escapeHtml(sale.CustomerName || 'Walk-in')}</div>
+      <div>Pay: ${escapeHtml(sale.PaymentMode || 'Cash')}</div>
+      <div class="thermal-divider"></div>
+      <table style="width:100%;border-collapse:collapse;font-family:'Courier New',monospace;font-size:inherit;">
+        <thead>
+          <tr style="border-bottom:1px dashed #000;">
+            <th style="text-align:left;padding:2px 0;background:none;color:#000;">ITEM</th>
+            <th style="text-align:right;padding:2px 0;background:none;color:#000;">QTY</th>
+            <th style="text-align:right;padding:2px 0;background:none;color:#000;">RATE</th>
+            <th style="text-align:right;padding:2px 0;background:none;color:#000;">AMT</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(it => `
+            <tr><td colspan="4" style="padding:3px 0 0;font-weight:700;border:none;">${escapeHtml(it.ProductName)}</td></tr>
+            <tr style="border-bottom:1px dotted #999;">
+              <td style="padding:0 0 3px;border:none;"></td>
+              <td style="text-align:right;padding:0 0 3px;border:none;">${it.Qty}</td>
+              <td style="text-align:right;padding:0 0 3px;border:none;">${Number(it.UnitPrice).toFixed(2)}</td>
+              <td style="text-align:right;padding:0 0 3px;font-weight:700;border:none;">${Number(it.LineTotal).toFixed(2)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="thermal-divider"></div>
+      <div style="display:flex;justify-content:space-between;"><span>Items / Qty:</span><span>${items.length} / ${totalQty}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><span>${fmtMoney(sale.SubTotal)}</span></div>
+      ${Number(sale.DiscountTotal) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>Discount:</span><span>-${fmtMoney(sale.DiscountTotal)}</span></div>` : ''}
+      ${Number(sale.TaxTotal) > 0 ? `<div style="display:flex;justify-content:space-between;"><span>GST Tax:</span><span>${fmtMoney(sale.TaxTotal)}</span></div>` : ''}
+      <div class="thermal-divider"></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:900;">
+        <span>GRAND TOTAL:</span><span>${fmtMoney(sale.GrandTotal)}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;"><span>Paid:</span><span>${fmtMoney(sale.PaidAmount)}</span></div>
+      ${Number(sale.DueAmount) > 0 ? `<div style="display:flex;justify-content:space-between;font-weight:700;"><span>Balance Due:</span><span>${fmtMoney(sale.DueAmount)}</span></div>` : ''}
+      <div class="thermal-divider"></div>
+      <div style="text-align:center;margin:6px 0;">
+        <div style="font-size:10px;font-weight:700;">SCAN TO PAY VIA UPI</div>
+        <img src="https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(upiUri)}" style="width:96px;height:96px;margin:4px auto;display:block;" alt="UPI QR" />
+        <div style="font-size:10px;font-weight:700;">${escapeHtml(upiId)}</div>
+      </div>
+      <div class="thermal-divider"></div>
+      <div style="text-align:center;font-size:10px;margin-top:4px;">
+        <div>${escapeHtml(terms)}</div>
+        <div style="margin-top:2px;">Powered by ShopDeshk POS</div>
+      </div>
+    </div>
+  `;
+}
+
+function triggerDirectThermalPrint(sale, items, paperWidth = '80mm') {
+  if (!sale || !items) return;
+  const receiptHtml = buildThermalReceiptHtml(sale, items, paperWidth);
+  const printArea = document.getElementById('printArea');
+  printArea.innerHTML = receiptHtml;
+  printArea.classList.remove('hidden');
+  setTimeout(() => {
+    window.print();
+    printArea.classList.add('hidden');
+  }, 150);
+}
+
+function buildInvoiceHtml(sale, items, tplId) {
+  if (tplId === 'TPL-02') return buildThermalReceiptHtml(sale, items, '80mm');
+  const tpl = INVOICE_TEMPLATES.find(t => t.id === tplId) || INVOICE_TEMPLATES[0];
+  const biz = state.business || {};
+  const terms = state.settings.invoice_terms || 'Thank you for your business!';
+
+  return `
+    <div style="font-family:sans-serif;color:#0f172a;max-width:100%;margin:0 auto;">
+      <div style="border-bottom:2px solid ${tpl.accent};padding-bottom:8px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-start;">
+        <div>
+          <div style="font-size:18px;font-weight:800;color:${tpl.accent};">${escapeHtml(biz.BusinessName || 'ShopDeshk Store')}</div>
+          <div style="font-size:11px;color:#475569;">${escapeHtml(biz.Address || '')} ${escapeHtml(biz.City || '')}</div>
+          <div style="font-size:11px;color:#475569;">Phone: ${escapeHtml(biz.Mobile || '')} ${biz.GSTIN ? ' | GSTIN: ' + escapeHtml(biz.GSTIN) : ''}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:13px;font-weight:800;">TAX INVOICE</div>
+          <div style="font-size:11px;"><strong>#${escapeHtml(sale.InvoiceNo)}</strong></div>
+          <div style="font-size:11px;">Date: ${escapeHtml(String(sale.SaleDate).slice(0,10))}</div>
+        </div>
+      </div>
+      <div style="font-size:12px;margin-bottom:10px;background:#f8fafc;padding:6px 8px;border-radius:6px;">
+        <strong>Bill To:</strong> ${escapeHtml(sale.CustomerName)} ${sale.CustomerMobile ? '(' + escapeHtml(sale.CustomerMobile) + ')' : ''}
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px;">
+        <thead>
+          <tr style="background:${tpl.accent};color:#fff;">
+            <th style="padding:6px;text-align:left;color:#fff;background:${tpl.accent};">Item</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Qty</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Price</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Tax</th>
+            <th style="padding:6px;text-align:right;color:#fff;background:${tpl.accent};">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(it => `
+            <tr style="border-bottom:1px solid #e2e8f0;">
+              <td style="padding:6px;">${escapeHtml(it.ProductName)}</td>
+              <td style="padding:6px;text-align:right;">${it.Qty}</td>
+              <td style="padding:6px;text-align:right;">${fmtMoney(it.UnitPrice)}</td>
+              <td style="padding:6px;text-align:right;">${fmtMoney(it.TaxAmount)}</td>
+              <td style="padding:6px;text-align:right;font-weight:700;">${fmtMoney(it.LineTotal)}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:8px;">
+        <div style="max-width:55%;">
+          <div><strong>Payment Mode:</strong> ${escapeHtml(sale.PaymentMode)}</div>
+          <div style="margin-top:6px;color:#64748b;"><strong>Terms:</strong> ${escapeHtml(terms)}</div>
+        </div>
+        <div style="text-align:right;min-width:140px;">
+          <div>Subtotal: ${fmtMoney(sale.SubTotal)}</div>
+          <div>Discount: -${fmtMoney(sale.DiscountTotal)}</div>
+          <div>Tax: ${fmtMoney(sale.TaxTotal)}</div>
+          <div style="font-size:14px;font-weight:800;color:${tpl.accent};border-top:1px solid #cbd5e1;margin-top:3px;padding-top:3px;">Grand Total: ${fmtMoney(sale.GrandTotal)}</div>
+          <div>Paid: ${fmtMoney(sale.PaidAmount)}</div>
+          <div style="color:#dc2626;font-weight:700;">Due: ${fmtMoney(sale.DueAmount)}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function showInvoiceSuccessModal(sale, items, templateId) {
+  window._lastPrintedSale = sale;
+  window._lastPrintedItems = items;
+  const activeTpl = templateId || state.settings.invoice_template || 'TPL-02';
+  const html = buildInvoiceHtml(sale, items, activeTpl);
+  const upiId = getActiveMerchantUpi();
+  const payAmt = Number(sale.DueAmount) > 0 ? Number(sale.DueAmount) : Number(sale.GrandTotal);
+  const upiLink = buildUpiUri(upiId, state.business?.BusinessName || 'ShopDeshk', payAmt, `Bill ${sale.InvoiceNo}`);
+
+  const waText = encodeURIComponent(
+    `*${state.business?.BusinessName || 'ShopDeshk'}*\nInvoice: ${sale.InvoiceNo}\nDate: ${String(sale.SaleDate).slice(0,10)}\nTotal: ${fmtMoney(sale.GrandTotal)}\nPaid: ${fmtMoney(sale.PaidAmount)}\nDue: ${fmtMoney(sale.DueAmount)}\nPay UPI: ${upiId}\nThank you for your business!`
+  );
+  const waPhone = sale.CustomerMobile ? `https://wa.me/91${sale.CustomerMobile.replace(/\D/g,'')}?text=${waText}` : `https://wa.me/?text=${waText}`;
+
+  openModal(`Invoice ${sale.InvoiceNo}`, `
+    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+      <button class="btn btn-sm btn-primary" onclick="triggerDirectThermalPrint(window._lastPrintedSale, window._lastPrintedItems, '80mm')">🖨️ Thermal 80mm</button>
+      <button class="btn btn-sm btn-outline" onclick="triggerDirectThermalPrint(window._lastPrintedSale, window._lastPrintedItems, '58mm')">🧾 58mm Mini</button>
+      <button class="btn btn-sm btn-outline" onclick="printA4Invoice()">📄 A4 / PDF</button>
+      <a class="btn btn-sm btn-success" href="${waPhone}" target="_blank" rel="noopener">💬 WhatsApp</a>
+    </div>
+    <div class="qr-pay-card">
+      <div style="font-size:12px;font-weight:800;color:var(--primary);">📲 Scan & Pay Bill via UPI (${fmtMoney(payAmt)})</div>
+      <div class="qr-canvas-box"><div id="invoiceBillQrCanvas"></div></div>
+      <div style="font-size:11px;font-weight:700;color:var(--text);">UPI ID: ${escapeHtml(upiId)}</div>
+      <a class="btn btn-sm btn-outline" style="margin-top:6px;" href="${upiLink}">Open UPI App to Pay</a>
+    </div>
+    <div id="invoicePreviewContainer" style="border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff;">${html}</div>
+  `);
+
+  setTimeout(() => renderUpiQrCode('invoiceBillQrCanvas', upiId, state.business?.BusinessName || 'ShopDeshk', payAmt, `Bill ${sale.InvoiceNo}`, 135), 80);
+}
+
+function printA4Invoice() {
+  const pa = document.getElementById('printArea');
+  pa.innerHTML = document.getElementById('invoicePreviewContainer').innerHTML;
+  pa.classList.remove('hidden');
+  window.print();
+  pa.classList.add('hidden');
+}
+
+function uploadFileToDrive(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const res = await apiCall('uploadFile', { fileName: file.name, mimeType: file.type, base64: reader.result });
+      resolve(res.success ? res.data : null);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ============================================================================
+// AUTOMATIC MULTI-SOURCE & GOOGLE BARCODE LOOKUP ENGINE (ZERO-CLICK AUTO-FILL)
+// ============================================================================
+async function lookupProductByBarcodeOnline(barcode) {
+  const cleanCode = String(barcode || '').trim();
+  if (!cleanCode) return { found: false, barcode: '' };
+
+  // 1. Query Open Food Facts, Open Products Facts, Open Beauty Facts in parallel for instant speed
+  const openEndpoints = [
+    { url: `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json`, src: 'OpenFoodFacts' },
+    { url: `https://world.openproductsfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json`, src: 'OpenProducts' },
+    { url: `https://world.openbeautyfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json`, src: 'OpenBeauty' }
+  ];
+
+  const openPromises = openEndpoints.map(async (ep) => {
+    try {
+      const res = await fetch(ep.url);
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.status === 1 && data.product) {
+        const p = data.product;
+        const name = p.product_name || p.product_name_en || p.generic_name || '';
+        const brand = (p.brands || '').split(',')[0].trim();
+        const qtyStr = p.quantity || '';
+        const fullName = [brand, name, qtyStr].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        const catRaw = (p.categories_tags && p.categories_tags[0]) ? p.categories_tags[0].replace(/^en:/, '').replace(/-/g, ' ') : 'General';
+        const category = catRaw.charAt(0).toUpperCase() + catRaw.slice(1);
+        const image = p.image_front_small_url || p.image_url || '';
+        if (fullName) {
+          return { found: true, source: ep.src, name: fullName, brand, category, image, mrp: 0 };
+        }
+      }
+    } catch (e) {}
+    return null;
+  });
+
+  const openResults = await Promise.all(openPromises);
+  const hit = openResults.find(r => r && r.found);
+  if (hit) return hit;
+
+  // 2. Fallback: UPCitemdb public lookup
+  try {
+    const upcRes = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(cleanCode)}`);
+    if (upcRes.ok) {
+      const upcData = await upcRes.json();
+      if (upcData && upcData.items && upcData.items.length > 0) {
+        const item = upcData.items[0];
+        if (item.title) {
+          return {
+            found: true,
+            source: 'UPC Directory',
+            name: item.title,
+            brand: item.brand || '',
+            category: (item.category || 'General').split('>').pop().trim(),
+            image: (item.images && item.images[0]) || '',
+            mrp: Number(item.lowest_recorded_price) || 0
+          };
+        }
+      }
+    }
+  } catch (e) {}
+
+  // 3. Automatic Backend Google Search Lookup via Apps Script (for Indian 890... & local retail barcodes)
+  try {
+    const gsRes = await apiCall('lookupBarcodeGoogle', { barcode: cleanCode }, true);
+    if (gsRes && gsRes.success && gsRes.data && gsRes.data.name) {
+      return {
+        found: true,
+        source: 'Google Search Auto-Detect',
+        name: gsRes.data.name,
+        brand: gsRes.data.brand || '',
+        category: gsRes.data.category || 'General',
+        image: gsRes.data.image || '',
+        mrp: Number(gsRes.data.mrp) || 0
+      };
+    }
+  } catch (e) {}
+
+  return { found: false, barcode: cleanCode };
+}
+
+function openGoogleBarcodeSearch(barcode) {
+  const q = encodeURIComponent(`"${barcode}" product name price`);
+  window.open(`https://www.google.com/search?q=${q}`, '_blank', 'noopener');
+}

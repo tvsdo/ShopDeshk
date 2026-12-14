@@ -216,7 +216,8 @@ function handleRequest_(e, method) {
       register: () => actionRegister_(payload),
       login: () => actionLogin_(payload),
       forgotPassword: () => actionForgotPassword_(payload),
-      superAdminLogin: () => actionSuperAdminLogin_(payload)
+      superAdminLogin: () => actionSuperAdminLogin_(payload),
+      lookupBarcodeGoogle: () => actionLookupBarcodeGoogle_(payload)
     };
 
     if (publicActions[action]) {
@@ -2586,4 +2587,52 @@ function routeSuperAdmin_(action, payload, session) {
   }
 
   return { success: false, message: 'Unknown Super Admin action: ' + action };
+}
+
+// ============================================================================
+// 17. AUTOMATIC GOOGLE BARCODE LOOKUP HELPER
+// ============================================================================
+function actionLookupBarcodeGoogle_(payload) {
+  const barcode = String(payload.barcode || '').trim();
+  if (!barcode) return { success: false, message: 'Barcode required' };
+
+  try {
+    const query = encodeURIComponent('"' + barcode + '"');
+    const url = 'https://www.google.com/search?q=' + query + '&hl=en&gl=in';
+    const resp = UrlFetchApp.fetch(url, {
+      muteHttpExceptions: true,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+      }
+    });
+    const html = resp.getContentText();
+    // Extract first meaningful search result title (<h3>...</h3>)
+    const h3Match = html.match(/<h3[^>]*>(.*?)<\/h3>/i);
+    if (h3Match && h3Match[1]) {
+      let title = h3Match[1]
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/\s*[-|–]\s*(Amazon\.in|Flipkart|BigBasket|JioMart|Blinkit|Zepto|IndiaMART|Price|Buy Online).*$/i, '')
+        .trim();
+
+      // Try extracting MRP / ₹ price snippet if visible near title
+      let mrp = 0;
+      const priceMatch = html.match(/(?:₹|Rs\.?)\s*([0-9]{1,5}(?:\.[0-9]{1,2})?)/i);
+      if (priceMatch && priceMatch[1]) {
+        mrp = parseFloat(priceMatch[1]) || 0;
+      }
+
+      if (title && title.length > 2 && !title.toLowerCase().includes('did not match any documents')) {
+        return {
+          success: true,
+          message: 'Product detected from Google',
+          data: { name: title, brand: '', category: 'General', mrp: mrp, image: '' }
+        };
+      }
+    }
+  } catch (e) {}
+
+  return { success: false, message: 'No exact match found online' };
 }

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ShopDeshk — Billing & POS</title>
+<link rel="stylesheet" href="styles.css" />
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+<div id="toastWrap" class="toast-wrap"></div>
+<div id="loader" class="loader-overlay hidden">
+  <div class="spinner"></div>
+  <div style="font-size:13px;font-weight:700;color:#1e1b4b;">Processing Bill...</div>
+</div>
+
+<div class="app-shell">
+  <header class="topbar">
+    <div class="topbar-left">
+      <a href="dashboard.html" class="topbar-logo">SD</a>
+      <div>
+        <div id="hdrShopName" class="topbar-shop">ShopDeshk</div>
+        <div class="topbar-branch"><span class="live-dot"></span> <span id="hdrBranchName">Main Branch</span></div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a class="icon-btn" title="Notifications" href="more.html?mod=notifications">🔔</a>
+      <button class="icon-btn" title="Account" onclick="openProfileModal()">👤</button>
+    </div>
+  </header>
+
+  <main id="mainContainer" class="main-content">
+    <div class="empty-state">Loading POS Billing...</div>
+  </main>
+
+  <nav class="bottom-nav">
+    <a class="nav-item" data-tab="dashboard" href="dashboard.html"><span class="nav-ico">🏠</span><span>Home</span></a>
+    <a class="nav-item active" data-tab="billing" href="billing.html"><span class="nav-ico">🧾</span><span>Billing</span></a>
+    <a class="nav-item" data-tab="stock" href="stock.html"><span class="nav-ico">📦</span><span>Stock</span></a>
+    <a class="nav-item" data-tab="khata" href="khata.html"><span class="nav-ico">📒</span><span>Khata</span></a>
+    <a class="nav-item" data-tab="more" href="more.html"><span class="nav-ico">☰</span><span>More</span></a>
+  </nav>
+</div>
+
+<div id="modalBackdrop" class="modal-backdrop hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <strong id="modalTitle" style="font-size:16px;">Modal</strong>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+<div id="printArea" class="hidden"></div>
+
+<script src="app.js"></script>
+<script>
+let posViewTab = 'ITEMS';
+let posLowStockOnly = false;
+
+window.addEventListener('DOMContentLoaded', async () => {
+  if (!initAppShell('billing')) return;
+  const [pRes, cRes] = await Promise.all([
+    apiCall('getProducts', {}, state.cache.products.length > 0),
+    apiCall('getCustomers', {}, state.cache.customers.length > 0)
+  ]);
+  if (pRes.success) saveCache('products', pRes.data);
+  if (cRes.success) saveCache('customers', cRes.data);
+  renderPosPage();
+});
+
+function renderPosPage() {
+  const container = document.getElementById('mainContainer');
+  const lowCount = state.cache.products.filter(p => (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0)).length;
+
+  container.innerHTML = `
+    <div class="section-header" style="margin-bottom:8px;">
+      <div class="section-title">Make Bill / POS</div>
+      <a class="btn btn-sm btn-outline" href="more.html?mod=sales">Past Invoices</a>
+    </div>
+
+    <div class="scan-hero-box">
+      <div class="scan-tabs-row">
+        <button id="posTabItems" class="scan-tab ${posViewTab === 'ITEMS' ? 'active' : ''}" onclick="switchPosTab('ITEMS')">
+          Shop items: ${state.cache.products.length}
+        </button>
+        <button id="posTabCart" class="scan-tab ${posViewTab === 'CART' ? 'active' : ''}" onclick="switchPosTab('CART')">
+          Bill Cart <span class="badge badge-warning" id="cartCountBadge">${state.posCart.reduce((a,b)=>a+b.qty,0)}</span>
+        </button>
+      </div>
+
+      <div class="scan-search-row">
+        <input id="posSearchInput" class="form-control" style="margin:0;" placeholder="Search barcode or item name..." oninput="filterPosProducts()" onkeydown="handlePosBarcodeEnter(event)" />
+        <button class="scan-icon-btn" title="Scan to Bill" onclick="startPosScan('BILL')">📷</button>
+        <button class="scan-icon-btn" title="Scan to Add Stock" onclick="startPosScan('STOCK')">📦</button>
+      </div>
+
+      <button class="btn-scan-cta" onclick="startPosScan('BILL')">
+        <span>📷</span> <span>Scan & Bill Product</span>
+      </button>
+    </div>
+
+    <div id="posItemsPane" class="${posViewTab === 'ITEMS' ? '' : 'hidden'}">
+      <div id="posProductResults"></div>
+      ${state.posCart.length ? `
+        <div class="card" style="background:var(--grad-hero);color:#fff;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="switchPosTab('CART')">
+          <div>
+            <div style="font-size:11px;opacity:0.85;">${state.posCart.reduce((a,b)=>a+b.qty,0)} items in bill</div>
+            <strong style="font-size:16px;">Checkout (${fmtMoney(calcCartGrandTotal())}) →</strong>
+          </div>
+          <span class="badge" style="background:#fff;color:var(--primary);font-size:13px;">Proceed</span>
+        </div>
+      ` : ''}
+    </div>
+
+    <div id="posCartPane" class="${posViewTab === 'CART' ? '' : 'hidden'}">
+      <div class="card">
+        <div class="form-group">
+          <label class="form-label">Select Customer</label>
+          <select id="posCustomerSelect" class="form-control" onchange="toggleNewCustomerFields()">
+            <option value="WALK-IN">Walk-in Customer</option>
+            <option value="NEW">+ New Customer</option>
+            ${state.cache.customers.map(c => `<option value="${c.CustomerID}">${escapeHtml(c.Name)} (${escapeHtml(c.Mobile)})</option>`).join('')}
+          </select>
+        </div>
+
+        <div id="posNewCustBox" class="grid-2 hidden" style="margin-bottom:10px;">
+          <input id="posNewCustName" class="form-control" placeholder="New Customer Name" />
+          <input id="posNewCustMobile" class="form-control" placeholder="Mobile Number" />
+        </div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:14px;">Cart Items (${state.posCart.length})</strong>
+          <button class="btn btn-sm btn-outline" onclick="startPosScan('BILL')">+ Scan More</button>
+        </div>
+        <div id="posCartList"></div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-top:10px;">
+          <div class="grid-2">
+            <div class="form-group"><label class="form-label">Extra Discount (₹)</label><input id="posExtraDiscount" type="number" class="form-control" value="0" min="0" oninput="recalcPosTotals()" /></div>
+            <div class="form-group"><label class="form-label">Coupon Code</label><input id="posCouponCode" class="form-control" placeholder="Optional code" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label">Payment Method</label>
+              <select id="posPayMode" class="form-control" onchange="recalcPosTotals()">
+                <option value="Cash">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="Card">Card</option>
+                <option value="Partial">Partial Payment</option>
+                <option value="Credit">Credit (Udhaar)</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label">Amount Paid (₹)</label><input id="posPaidAmount" type="number" class="form-control" value="0" min="0" /></div>
+          </div>
+
+          <div id="posTotalsSummary" style="background:var(--primary-soft);padding:12px;border-radius:14px;margin-bottom:12px;font-size:13px;"></div>
+          <div class="grid-2">
+            <button class="btn btn-outline" onclick="submitPosSale(false)">Save & View QR</button>
+            <button class="btn btn-primary" onclick="submitPosSale(true)">🖨️ Save & Thermal Print</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    ${lowCount > 0 ? `<button class="low-stock-pill" onclick="togglePosLowStock()">📉 Low stock (${lowCount})</button>` : ''}
+  `;
+
+  filterPosProducts();
+  renderPosCart();
+}
+
+function switchPosTab(tab) {
+  posViewTab = tab;
+  document.getElementById('posTabItems')?.classList.toggle('active', tab === 'ITEMS');
+  document.getElementById('posTabCart')?.classList.toggle('active', tab === 'CART');
+  document.getElementById('posItemsPane')?.classList.toggle('hidden', tab !== 'ITEMS');
+  document.getElementById('posCartPane')?.classList.toggle('hidden', tab !== 'CART');
+}
+
+function togglePosLowStock() {
+  posLowStockOnly = !posLowStockOnly;
+  showToast(posLowStockOnly ? 'Showing low stock items only' : 'Showing all items', 'info');
+  filterPosProducts();
+}
+
+function toggleNewCustomerFields() {
+  document.getElementById('posNewCustBox').classList.toggle('hidden', document.getElementById('posCustomerSelect').value !== 'NEW');
+}
+
+function handlePosBarcodeEnter(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const code = e.target.value.trim();
+    if (!code) return;
+    handleScannedBarcodePos(code, 'BILL');
+    e.target.value = '';
+  }
+}
+
+function startPosScan(mode) {
+  openCameraBarcodeScanner((code) => {
+    handleScannedBarcodePos(code, mode);
+    if (mode === 'STOCK') closeModal();
+  }, mode === 'STOCK' ? '📷 Scan to Add New Product' : '📷 Scan Product to Bill');
+}
+
+async function handleScannedBarcodePos(rawCode, mode) {
+  const q = String(rawCode).trim().toLowerCase();
+  const exact = state.cache.products.find(p => String(p.Barcode).trim().toLowerCase() === q || String(p.SKU).trim().toLowerCase() === q);
+  playScanBeep();
+  if (exact) {
+    if (mode === 'STOCK') {
+      window.location.href = `stock.html?barcode=${encodeURIComponent(rawCode)}`;
+      return;
+    }
+    addToPosCart(exact.ProductID);
+    renderPosPage();
+    showToast(`Added: ${exact.Name} (${fmtMoney(exact.SellingPrice)})`, 'success');
+  } else {
+    closeModal();
+    setLoading(true);
+    const info = await lookupProductByBarcodeOnline(rawCode);
+    setLoading(false);
+    openQuickScanNewProductModal(rawCode, info);
+  }
+}
+
+function openQuickScanNewProductModal(barcode, fetchedInfo = null) {
+  const fName = fetchedInfo?.name || '';
+  const fBrand = fetchedInfo?.brand || '';
+  const fCat = fetchedInfo?.category || 'General';
+  const fImg = fetchedInfo?.image || '';
+  const fMrp = fetchedInfo?.mrp || '';
+
+  openModal('New Scanned Product Setup', `
+    <div style="background:var(--primary-soft);padding:8px 10px;border-radius:10px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+      <span>${fetchedInfo?.found ? '✅ Auto-filled via ' + escapeHtml(fetchedInfo.source) : '🔍 Barcode: ' + escapeHtml(barcode)}</span>
+      <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="openGoogleBarcodeSearch('${escapeHtml(barcode)}')">🌐 Google Lookup</button>
+    </div>
+    <form onsubmit="submitQuickScannedProduct(event, '${escapeHtml(fBrand)}', '${escapeHtml(fCat)}', '${escapeHtml(fImg)}')">
+      <div class="form-group"><label class="form-label">Scanned Barcode *</label><input id="qsBarcode" class="form-control" value="${escapeHtml(barcode)}" required /></div>
+      <div class="form-group"><label class="form-label">Product Name *</label><input id="qsName" class="form-control" value="${escapeHtml(fName)}" required placeholder="Auto-filled or enter name" autofocus /></div>
+      <div class="grid-3">
+        <div class="form-group"><label class="form-label">Buy Price</label><input id="qsBuy" type="number" step="0.01" class="form-control" value="0" /></div>
+        <div class="form-group"><label class="form-label">Sell Price *</label><input id="qsSell" type="number" step="0.01" class="form-control" value="${fMrp}" required /></div>
+        <div class="form-group"><label class="form-label">Opening Qty</label><input id="qsStock" type="number" class="form-control" value="10" /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Save Product & Add to Bill</button>
+    </form>
+  `);
+}
+
+async function submitQuickScannedProduct(e, brand = '', category = 'General', imageUrl = '') {
+  e.preventDefault();
+  const res = await apiCall('saveProduct', {
+    Name: document.getElementById('qsName').value.trim(),
+    Barcode: document.getElementById('qsBarcode').value.trim(),
+    SKU: document.getElementById('qsBarcode').value.trim(),
+    Category: category || 'General',
+    Brand: brand || '',
+    Unit: 'PCS',
+    PurchasePrice: Number(document.getElementById('qsBuy').value) || 0,
+    SellingPrice: Number(document.getElementById('qsSell').value) || 0,
+    MRP: Number(document.getElementById('qsSell').value) || 0,
+    OpeningStock: Number(document.getElementById('qsStock').value) || 10,
+    MinStock: 5,
+    GSTRate: 0,
+    ImageURL: imageUrl || ''
+  });
+  if (!res.success) { showToast(res.message, 'error'); return; }
+  state.cache.products.unshift(res.data);
+  saveCache('products', state.cache.products);
+  addToPosCart(res.data.ProductID);
+  closeModal();
+  renderPosPage();
+  showToast('Product saved & added to bill!', 'success');
+}
+
+function filterPosProducts() {
+  const q = (document.getElementById('posSearchInput')?.value || '').toLowerCase();
+  const box = document.getElementById('posProductResults');
+  if (!box) return;
+
+  const matches = state.cache.products.filter(p => {
+    const m = !q || String(p.Name).toLowerCase().includes(q) || String(p.Barcode).toLowerCase().includes(q) || String(p.SKU).toLowerCase().includes(q);
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    return m && (!posLowStockOnly || isLow);
+  });
+
+  if (!matches.length) {
+    box.innerHTML = `<div class="card empty-state"><div>No matching items. Tap <strong>"Scan & Bill Product"</strong> above or add products in <a href="stock.html">Stock</a>.</div></div>`;
+    return;
+  }
+
+  box.innerHTML = matches.map(p => {
+    const isLow = (Number(p.CurrentStock) || 0) <= (Number(p.MinStock) || 0);
+    const inCart = state.posCart.find(c => c.productId === p.ProductID);
+    return `
+      <div class="prod-grid-card" onclick="tapAddPosItem('${p.ProductID}')">
+        <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
+          <div class="prod-thumb">${p.ImageURL ? `<img src="${escapeHtml(p.ImageURL)}" alt="" />` : '🛍️'}</div>
+          <div style="min-width:0;">
+            <div class="list-title" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(p.Name)}</div>
+            <div class="list-sub" style="color:${isLow ? 'var(--danger)' : 'var(--muted)'};">${p.CurrentStock} ${escapeHtml(p.Unit)} ${p.Barcode ? '• #' + escapeHtml(p.Barcode) : ''}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong style="font-size:15px;">${fmtMoney(p.SellingPrice)}</strong>
+          <span class="badge ${inCart ? 'badge-success' : 'badge-warning'}">${inCart ? 'In Bill: ' + inCart.qty : '+ Add'}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function tapAddPosItem(productId) {
+  addToPosCart(productId);
+  playScanBeep();
+  renderPosPage();
+}
+
+function renderPosCart() {
+  const list = document.getElementById('posCartList');
+  if (!list) return;
+  if (!state.posCart.length) {
+    list.innerHTML = `<div class="empty-state">Cart is empty. Scan or tap items to add.</div>`;
+    recalcPosTotals();
+    return;
+  }
+  list.innerHTML = state.posCart.map((it, idx) => `
+    <div style="border-bottom:1px solid var(--border);padding:9px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:700;">${escapeHtml(it.name)}</div>
+        <div style="font-size:11px;color:var(--muted);">₹${it.price} + GST ${it.gstRate}% = <strong>${fmtMoney(it.qty * it.price)}</strong></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button class="btn btn-sm btn-outline" onclick="changePosQty(${idx}, -1)">-</button>
+        <strong style="min-width:24px;text-align:center;font-size:13px;">${it.qty}</strong>
+        <button class="btn btn-sm btn-outline" onclick="changePosQty(${idx}, 1)">+</button>
+        <button class="btn btn-sm btn-danger" onclick="removePosItem(${idx})">✕</button>
+      </div>
+    </div>
+  `).join('');
+  recalcPosTotals();
+}
+
+function changePosQty(idx, delta) {
+  state.posCart[idx].qty += delta;
+  if (state.posCart[idx].qty <= 0) state.posCart.splice(idx, 1);
+  saveCartState();
+  renderPosPage();
+}
+
+function removePosItem(idx) {
+  state.posCart.splice(idx, 1);
+  saveCartState();
+  renderPosPage();
+}
+
+function recalcPosTotals() {
+  let sub = 0, tax = 0;
+  state.posCart.forEach(it => {
+    const lineBase = it.qty * it.price;
+    sub += lineBase;
+    tax += lineBase * (it.gstRate / 100);
+  });
+  const disc = Number(document.getElementById('posExtraDiscount')?.value || 0);
+  const grand = Math.max(0, +(sub - disc + tax).toFixed(2));
+  const mode = document.getElementById('posPayMode')?.value || 'Cash';
+  const paidEl = document.getElementById('posPaidAmount');
+  if (paidEl && mode !== 'Partial') paidEl.value = mode === 'Credit' ? 0 : grand;
+
+  const sumBox = document.getElementById('posTotalsSummary');
+  if (sumBox) {
+    sumBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;"><span>Subtotal:</span><strong>${fmtMoney(sub)}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Tax (GST):</span><strong>${fmtMoney(tax)}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Discount:</span><strong>-${fmtMoney(disc)}</strong></div>
+      <div style="display:flex;justify-content:space-between;font-size:16px;color:var(--primary);margin-top:6px;border-top:1px dashed #c7d2fe;padding-top:6px;">
+        <strong>Grand Total:</strong><strong>${fmtMoney(grand)}</strong>
+      </div>
+    `;
+  }
+}
+
+async function submitPosSale(autoThermalPrint = false) {
+  if (!state.posCart.length) { showToast('Add at least one item to bill.', 'error'); return; }
+  const custSelect = document.getElementById('posCustomerSelect').value;
+  let customerId = custSelect, customerName = 'Walk-in Customer', customerMobile = '', createNewCustomer = false;
+
+  if (custSelect === 'NEW') {
+    customerName = document.getElementById('posNewCustName').value.trim();
+    customerMobile = document.getElementById('posNewCustMobile').value.trim();
+    if (!customerName || !customerMobile) { showToast('Enter new customer name and mobile.', 'error'); return; }
+    createNewCustomer = true;
+  } else if (custSelect !== 'WALK-IN') {
+    const c = state.cache.customers.find(x => x.CustomerID === custSelect);
+    if (c) { customerName = c.Name; customerMobile = c.Mobile; }
+  }
+
+  const res = await apiCall('createSale', {
+    customerId, customerName, customerMobile, createNewCustomer,
+    items: state.posCart,
+    discountTotal: Number(document.getElementById('posExtraDiscount').value) || 0,
+    couponCode: document.getElementById('posCouponCode').value.trim(),
+    paymentMode: document.getElementById('posPayMode').value,
+    paidAmount: Number(document.getElementById('posPaidAmount').value) || 0
+  });
+  if (!res.success) { showToast(res.message || 'Failed to save sale', 'error'); return; }
+
+  state.posCart = [];
+  saveCartState();
+  posViewTab = 'ITEMS';
+  showToast('Sale saved successfully!', 'success');
+  showInvoiceSuccessModal(res.data.sale, res.data.items, res.data.templateId);
+  if (autoThermalPrint) triggerDirectThermalPrint(res.data.sale, res.data.items, '80mm');
+  trackBillAndCheckDonationPopup();
+  renderPosPage();
+}
+</script>
+</body>
+</html>
